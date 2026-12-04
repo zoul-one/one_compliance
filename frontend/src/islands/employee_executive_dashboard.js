@@ -1,9 +1,9 @@
 
 import { mountVueIsland } from "@framework/ui/island";
-import EmployeeDashboard from "../pages/EmployeeDashboard.vue";
+import EmployeeExecutiveDashboard from "../pages/EmployeeExecutiveDashboard.vue";
 
 export const mount = (el, context) =>
     mountVueIsland(el, {
         ...context,
-        component: EmployeeDashboard
+        component: EmployeeExecutiveDashboard
     });

@@ -9,7 +9,7 @@ const DASHBOARD_TOUR_STEPS = [
 ];
 
 function startDashboardTour(wrapper, { force = false } = {}) {
-    const seenKey = `dashboard_tour_seen:${frappe.session.user}`;
+    const seenKey = `associate_dashboard_tour_seen:${frappe.session.user}`;
     if (!force && localStorage.getItem(seenKey)) return;
 
     const root = wrapper.querySelector('.frappe-island')?.shadowRoot;
@@ -81,19 +81,19 @@ frappe.pages['employee-associate-dashboard'].on_page_load = function (wrapper) {
 
     page.body.empty().append(mountElement);
 
-    // Mount the Vue Island.
-    wrapper.employee_dashboard_island = frappe.ui.mount_island(
-        'one_compliance.employee_dashboard',
+    // Mount the Associate Dashboard Vue Island.
+    wrapper.employee_associate_dashboard_island = frappe.ui.mount_island(
+        'one_compliance.employee_associate_dashboard',
         mountElement,
         {}
     );
 
     // Handle mounting errors.
-    wrapper.employee_dashboard_island.ready.catch(error => {
+    wrapper.employee_associate_dashboard_island.ready.catch(error => {
         console.error('Employee Associate Dashboard failed to mount:', error);
     });
 
-    wrapper.employee_dashboard_island.ready.then(() => {
+    wrapper.employee_associate_dashboard_island.ready.then(() => {
         setTimeout(() => startDashboardTour(wrapper), 300);
     });
 };

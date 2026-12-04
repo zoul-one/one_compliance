@@ -1,0 +1,11 @@
+
+{
+    "doctype": "Page",
+    "name": "employee-manager-dashboard",
+    "page_name": "employee-manager-dashboard",
+    "module": "One Compliance",
+    "title": "Employee Manager Dashboard",
+    "standard": "Yes",
+    "roles": [],
+    "system_page": 0
+}

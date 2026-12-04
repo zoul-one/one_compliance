@@ -3,11 +3,37 @@
         <div class="associate-toolbar">
             <!-- 1. EMPLOYEE DETAILS -->
             <section class="toolbar-section employee-section" data-tour="employee-profile">
-                <div class="section-heading">
-                    <span class="section-icon">
-                        <Icon name="lucide-user-round" />
-                    </span>
-                    <span>Employee Profile</span>
+                <div class="section-heading employee-section-heading">
+                    <div class="employee-section-title">
+                        <span class="section-icon">
+                            <Icon name="lucide-user-round" />
+                        </span>
+                        <span>Employee Profile</span>
+                    </div>
+
+                    <div class="employee-profile-actions">
+                        <Button
+                            variant="ghost"
+                            theme="gray"
+                            class="profile-icon-button"
+                            title="Notifications"
+                            aria-label="Notifications"
+                            @click="emit('open-notifications')"
+                        >
+                            <Icon name="lucide-bell" />
+                        </Button>
+
+                        <Button
+                            variant="ghost"
+                            theme="gray"
+                            class="profile-icon-button"
+                            title="My To-Do"
+                            aria-label="My To-Do"
+                            @click="emit('open-todo')"
+                        >
+                            <Icon name="lucide-clipboard-check" />
+                        </Button>
+                    </div>
                 </div>
                 <div class="employee-profile">
                     <div class="employee-avatar">
@@ -49,7 +75,7 @@
                         class="attendance-status-badge"
                         :theme="isCheckedIn ? 'green' : 'gray'"
                     >
-                        {{ isCheckedIn ? 'Currently Working' : 'Not Checked In' }}
+                        {{ isCheckedIn ? 'WORKING' : 'OUT' }}
                     </Badge>
                 </div>
                 <div
@@ -477,11 +503,26 @@
                             :key="day.label"
                             class="modal-chart-day"
                         >
-                            <div class="modal-bar-area" :title="`Check In / Out: ${day.attendanceHours.toFixed(1)}h | Timesheet: ${day.timesheetHours.toFixed(1)}h | Effective: ${day.effectiveHours.toFixed(1)}h`">
-                                <div class="modal-bar-stack">
-                                    <div class="modal-chart-bar modal-chart-bar-attendance" :class="{ 'modal-chart-bar-today': day.today }" :style="{ height: `${Math.min(day.attendanceHours, 10) / 10 * 100}%` }"></div>
-                                    <div class="modal-chart-bar modal-chart-bar-timesheet" :class="{ 'modal-chart-bar-today': day.today }" :style="{ height: `${Math.min(day.timesheetHours, 10) / 10 * 100}%` }"></div>
-                                    <div class="modal-chart-bar modal-chart-bar-effective" :class="{ 'modal-chart-bar-today': day.today }" :style="{ height: `${Math.min(day.effectiveHours, 10) / 10 * 100}%` }"></div>
+                            <div
+                                class="modal-bar-area"
+                                :title="`Check In / Out: ${day.attendanceHours.toFixed(1)}h | Timesheet: ${day.timesheetHours.toFixed(1)}h | Effective: ${day.effectiveHours.toFixed(1)}h`"
+                            >
+                                <div class="modal-bar-group">
+                                    <div
+                                        class="modal-chart-bar modal-chart-bar-attendance"
+                                        :class="{ 'modal-chart-bar-today': day.today }"
+                                        :style="{ height: `${Math.min(day.attendanceHours, 10) / 10 * 100}%` }"
+                                    ></div>
+                                    <div
+                                        class="modal-chart-bar modal-chart-bar-timesheet"
+                                        :class="{ 'modal-chart-bar-today': day.today }"
+                                        :style="{ height: `${Math.min(day.timesheetHours, 10) / 10 * 100}%` }"
+                                    ></div>
+                                    <div
+                                        class="modal-chart-bar modal-chart-bar-effective"
+                                        :class="{ 'modal-chart-bar-today': day.today }"
+                                        :style="{ height: `${Math.min(day.effectiveHours, 10) / 10 * 100}%` }"
+                                    ></div>
                                 </div>
                             </div>
                             <span class="modal-chart-label">
@@ -513,6 +554,10 @@ const employee = ref({
     designation: '',
     image: null,
 })
+const emit = defineEmits([
+    'open-notifications',
+    'open-todo',
+])
 const isCheckedIn = ref(false)
 const checkInTime = ref(null)
 const checkOutTime = ref(null)
@@ -764,7 +809,7 @@ async function loadWeeklyHours() {
         attendanceHours.value = Number(totals.working_hours || 0).toFixed(1)
         timesheetHours.value = Number(totals.timesheet_working_hours || 0).toFixed(1)
         effectiveHours.value = Number(totals.effective_hours || 0).toFixed(1)
-        // Keep all three daily hour types for the overlaid weekly chart.
+        // Keep all three daily hour types for the grouped weekly bar chart.
         weeklyData.value = (result.daily || []).map((day) => ({
             label: day.day,
             attendanceHours: Number(day.working_hours || 0),
@@ -986,10 +1031,57 @@ function showAttendanceMessage(message, type) {
     border: 1px solid #dbeafe;
     border-radius: 4px;
 }
+
+/* Icon-only actions — fixed at the upper-right of the Employee Profile card */
+.employee-section-heading {
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.employee-section-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+}
+
+.employee-profile-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    margin-left: auto;
+    flex: 0 0 auto;
+}
+
+.profile-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    border-radius: 7px;
+    color: #475569;
+    cursor: pointer;
+}
+
+.profile-icon-button:hover {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.profile-icon-button :deep(svg) {
+    width: 25px !important;
+    height: 25px !important;
+    stroke-width: 2;
+}
 /* Actual SVG styling */
 .section-icon :deep(svg) {
-    width: 18px !important;
-    height: 18px !important;
+    width: 36px !important;
+    height: 36px !important;
     color: #334155 !important;
     stroke: #334155 !important;
     opacity: 1 !important;
@@ -1796,19 +1888,23 @@ background 0.15s ease,
     justify-content: center;
     cursor: default;
 }
-.modal-bar-stack {
-    position: relative;
-    width: min(42px, 70%);
+/* Three independent bars per day, displayed side by side.
+   Equal values remain individually visible instead of overlapping. */
+.modal-bar-group {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: clamp(2px, 0.6vw, 6px);
+    width: min(72px, 90%);
     height: 100%;
 }
 .modal-chart-bar {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
     display: block;
+    flex: 1 1 0;
+    min-width: 5px;
+    max-width: 18px;
     min-height: 0;
-    border-radius: 5px 5px 0 0;
+    border-radius: 4px 4px 0 0;
     transition: height 0.3s ease;
 }
 .modal-chart-bar-attendance { background: rgba(59, 130, 246, 0.58); }
@@ -1921,3 +2017,4 @@ background 0.15s ease,
     }
 }
 </style>
+

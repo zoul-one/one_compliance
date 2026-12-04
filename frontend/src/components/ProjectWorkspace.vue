@@ -298,7 +298,7 @@
         <!-- VIEW ALL PROJECTS POPUP -->
         <div
             v-if="showAllProjects"
-            class="modal-backdrop"
+            class="workspace-modal-backdrop"
             @click.self="showAllProjects = false"
         >
             <section class="workspace-modal">
@@ -366,7 +366,7 @@
         <!-- VIEW ALL TASKS POPUP -->
         <div
             v-if="showAllTasks"
-            class="modal-backdrop"
+            class="workspace-modal-backdrop"
             @click.self="showAllTasks = false"
         >
             <section class="workspace-modal">
@@ -2015,7 +2015,7 @@ function projectStatusTheme(status) {
     }
 }
 /* POPUP BACKDROP */
-.modal-backdrop {
+.workspace-modal-backdrop {
     position: fixed;
     inset: 0;
     z-index: 9999;
@@ -2031,8 +2031,6 @@ function projectStatusTheme(status) {
 
     /* Blur the dashboard behind the popup */
     backdrop-filter: blur(5px);
-    -webkit-backdrop-filter: blur(5px);
-
     overflow-y: auto;
 }
 /* POPUP CONTAINER */
@@ -2239,7 +2237,7 @@ button.modal-list-item:hover {
     .workspace-panel:last-child {
         grid-column: auto;
     }
-    .modal-backdrop {
+    .workspace-modal-backdrop {
         padding: 12px;
     }
     .workspace-modal {

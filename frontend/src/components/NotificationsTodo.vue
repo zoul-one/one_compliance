@@ -278,7 +278,14 @@ import { Badge, Button, Icon, FormControl, TabButtons } from 'frappe-ui'
 // ==================================================
 // ACTIVE TAB
 // ==================================================
-const activeTab = ref('notifications')
+const props = defineProps({
+    initialTab: {
+        type: String,
+        default: 'notifications',
+        validator: value => ['notifications', 'todo'].includes(value),
+    },
+})
+const activeTab = ref(props.initialTab)
 const activityTabOptions = computed(() => [
     {
         label: unreadCount.value
