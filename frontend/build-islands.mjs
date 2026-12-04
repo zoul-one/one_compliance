@@ -1,4 +1,3 @@
-
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIslands } from "@framework/ui/vite/island";
@@ -10,7 +9,13 @@ await buildIslands({
     root,
     entries: {
         "one_compliance.employee_dashboard":
-            "src/islands/employee_dashboard.js"
+            "src/islands/employee_executive_dashboard.js",
+
+        "one_compliance.employee_associate_dashboard":
+            "src/islands/employee_associate_dashboard.js",
+
+        "one_compliance.manager_dashboard":
+            "src/islands/employee_manager_dashboard.js"
     },
     production: process.argv.includes("--production"),
     watch: process.argv.includes("--watch")

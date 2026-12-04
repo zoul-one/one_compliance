@@ -1525,7 +1525,7 @@ def get_actions_requiring_attention():
 @frappe.whitelist()
 def get_project_status_cards():
     """
-    Return project statistics for the Employee Associate Dashboard.
+    Return project statistics for the Employee Executive Dashboard.
     Total Projects:
         Projects where is_active = Yes, excluding Cancelled projects.
     Assigned Projects:
@@ -1662,31 +1662,64 @@ def get_project_status_cards():
 @frappe.whitelist()
 def get_associate_project_workspace():
     """
-    Return projects assigned to the logged-in user, together
-    with all eligible Tasks belonging to those projects.
-    Existing functions reused:
-        get_project_status_cards()
-        prepare_task_data()
+    Return the logged-in user's My Projects and Team Projects,
+    together with all eligible Tasks belonging to each project set.
+
+    My Projects retains the existing Task-assignment selection from
+    get_project_status_cards().
+
+    Team Projects contains active, non-cancelled Projects whose
+    project_supervisor is the logged-in User.
     """
     user = frappe.session.user
     if not user or user == "Guest":
         frappe.throw("Please log in to view project information.")
+
     # --------------------------------------------------------
-    # 1. REUSE EXISTING PROJECT SELECTION
+    # 1. GET THE TWO PROJECT SETS INDEPENDENTLY
     # --------------------------------------------------------
+    # Keep the existing My Projects selection unchanged.
     project_summary = get_project_status_cards()
     assigned_projects = project_summary.get("projects", [])
-    if not assigned_projects:
-        return {
-            "projects": [],
-            "total_projects": 0,
-        }
-    project_names = [
+
+    # Team Projects are selected directly through the verified
+    # Project.project_supervisor Link field (options: User).
+    team_projects = frappe.db.get_all(
+        "Project",
+        filters={
+            "project_supervisor": user,
+            "is_active": "Yes",
+            "status": ["!=", "Cancelled"],
+        },
+        fields=["name"],
+        order_by="modified desc",
+    )
+
+    my_project_names = [
         project["name"]
         for project in assigned_projects
     ]
+    team_project_names = [
+        project.name
+        for project in team_projects
+    ]
+
+    # Fetch the union once. A Project may legitimately appear in
+    # both tabs if the user is both assigned to it and its supervisor.
+    project_names = list(dict.fromkeys(
+        my_project_names + team_project_names
+    ))
+
+    if not project_names:
+        return {
+            "total_projects": 0,
+            "projects": [],
+            "total_team_projects": 0,
+            "team_projects": [],
+        }
+
     # --------------------------------------------------------
-    # 2. FETCH PROJECT DETAILS
+    # 2. FETCH PROJECT DETAILS FOR BOTH SETS
     # --------------------------------------------------------
     project_details = frappe.db.get_all(
         "Project",
@@ -1707,8 +1740,9 @@ def get_associate_project_workspace():
         project.name: project
         for project in project_details
     }
+
     # --------------------------------------------------------
-    # 3. FETCH ALL ELIGIBLE TASKS FOR THESE PROJECTS
+    # 3. FETCH ALL ELIGIBLE TASKS FOR THE PROJECT UNION
     # --------------------------------------------------------
     placeholders = ", ".join(
         ["%s"] * len(project_names)
@@ -1762,6 +1796,7 @@ def get_associate_project_workspace():
         tuple(project_names),
         as_dict=True,
     )
+
     # --------------------------------------------------------
     # 4. PREPARE TASKS AND COLLECT ASSIGNEES
     # --------------------------------------------------------
@@ -1775,9 +1810,10 @@ def get_associate_project_workspace():
         name: set()
         for name in project_names
     }
+
     for row in task_rows:
-        # Create each Task only once, even if it has
-        # multiple ToDo assignment records.
+        # A Task may have multiple ToDo and/or DocShare rows.
+        # Prepare and append each Task only once.
         if row.name not in task_data_by_name:
             task_data = prepare_task_data(
                 row,
@@ -1785,34 +1821,36 @@ def get_associate_project_workspace():
             )
             task_data["assignees"] = []
             task_data_by_name[row.name] = task_data
-            tasks_by_project[row.project].append(
-                task_data
-            )
+            tasks_by_project[row.project].append(task_data)
+
         # Collect ToDo assignees and users explicitly given
         # access through Frappe's Task Share feature.
         task_assignees = task_data_by_name[row.name]["assignees"]
+
         if row.allocated_to:
             assignee_name = row.assignee_name or row.allocated_to
             if assignee_name not in task_assignees:
                 task_assignees.append(assignee_name)
             project_assignees[row.project].add(assignee_name)
+
         if row.shared_with:
             shared_user_name = row.shared_user_name or row.shared_with
             if shared_user_name not in task_assignees:
                 task_assignees.append(shared_user_name)
             project_assignees[row.project].add(shared_user_name)
+
     # --------------------------------------------------------
-    # 5. BUILD PROJECT RESPONSE
+    # 5. BUILD MY PROJECTS RESPONSE
     # --------------------------------------------------------
-    result = []
+    my_projects_result = []
+
     for summary in assigned_projects:
         project_name = summary["name"]
-        project = project_details_by_name.get(
-            project_name
-        )
+        project = project_details_by_name.get(project_name)
         if not project:
             continue
-        result.append({
+
+        my_projects_result.append({
             "name": project.name,
             "project_name": project.project_name,
             "customer": project.customer,
@@ -1823,15 +1861,56 @@ def get_associate_project_workspace():
             "progress": summary.get("progress", 0),
             "total_tasks": summary.get("total_tasks", 0),
             "completed_tasks": summary.get("completed_tasks", 0),
-            "assignees": sorted(
-                project_assignees[project_name]
-            ),
+            "assignees": sorted(project_assignees[project_name]),
             "tasks": tasks_by_project[project_name],
         })
+
+    # --------------------------------------------------------
+    # 6. BUILD TEAM PROJECTS RESPONSE
+    # --------------------------------------------------------
+    team_projects_result = []
+
+    for project_name in team_project_names:
+        project = project_details_by_name.get(project_name)
+        if not project:
+            continue
+
+        project_tasks = tasks_by_project[project_name]
+        total_tasks = len(project_tasks)
+        completed_tasks = sum(
+            1
+            for task in project_tasks
+            if task["is_completed"]
+        )
+        progress = (
+            flt((completed_tasks / total_tasks) * 100, 2)
+            if total_tasks
+            else 0
+        )
+
+        team_projects_result.append({
+            "name": project.name,
+            "project_name": project.project_name,
+            "customer": project.customer,
+            "customer_name": project.customer_name,
+            "expected_end_date": project.expected_end_date,
+            "status": project.status,
+            "is_active": project.is_active,
+            "progress": progress,
+            "total_tasks": total_tasks,
+            "completed_tasks": completed_tasks,
+            "assignees": sorted(project_assignees[project_name]),
+            "tasks": project_tasks,
+        })
+
     return {
-        "total_projects": len(result),
-        "projects": result,
+        "total_projects": len(my_projects_result),
+        "projects": my_projects_result,
+        "total_team_projects": len(team_projects_result),
+        "team_projects": team_projects_result,
     }
+
+
 # ============================================================
 # EMPLOYEE NOTIFICATIONS
 # ============================================================

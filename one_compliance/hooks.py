@@ -14,8 +14,8 @@ add_to_apps_screen = [
     {
         "name": app_name,
         "logo": "/assets/one_compliance/images/one-compliance-logo.svg",
-        "title": "Employee Associate Dashboard",
-        "route": "/app/employee-associate-dashboard",
+        "title": "Employee Executive Dashboard",
+        "route": "/app/employee-executive-dashboard",
         "sequence_id": 40,
     }
 ]
