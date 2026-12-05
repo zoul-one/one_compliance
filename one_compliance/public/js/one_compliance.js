@@ -457,9 +457,221 @@
 	};
 
 	// =========================
+	// Workspace Onboarding Controls
+	// =========================
+
+	function setupWorkspaceOnboardingButtons() {
+		if (!window.frappe || !frappe.router) return;
+
+		const ONBOARDING_TITLE = 'Getting Started with One Compliance';
+		const ONBOARDING_NAME = 'One Compliance Onboarding';
+		// progress is kept per user on the server, see one_compliance/api/onboarding.py
+		const ONBOARDING_API = 'one_compliance.one_compliance.api.onboarding.';
+
+		// Frappe's "Dismiss" hides the guide for 24 hours in this browser; undo that
+		function clearDismissed() {
+			try {
+				let dismissed = JSON.parse(
+					localStorage.getItem('dismissed-onboarding') || '{}'
+				);
+				if (dismissed && dismissed[ONBOARDING_TITLE]) {
+					delete dismissed[ONBOARDING_TITLE];
+					localStorage.setItem('dismissed-onboarding', JSON.stringify(dismissed));
+				}
+			} catch (err) {
+				console.error('Error clearing dismissed onboarding', err);
+			}
+		}
+
+		function reloadWithAlert(message) {
+			frappe.show_alert({ message: message, indicator: 'green' });
+			setTimeout(function () {
+				window.location.reload();
+			}, 300);
+		}
+
+		// Show the guide again for this user, even if they have finished it
+		function restoreOnboarding() {
+			frappe.call({
+				method: ONBOARDING_API + 'show_onboarding',
+				freeze: true,
+				callback: function () {
+					clearDismissed();
+					reloadWithAlert(__('Onboarding guide restored'));
+				},
+			});
+		}
+
+		// Start the tutorial again from the first step, for this user only
+		function resetOnboarding() {
+			frappe.confirm(
+				__('Reset your onboarding progress and start again from the first step? This only affects you.'),
+				function () {
+					frappe.call({
+						method: ONBOARDING_API + 'reset_onboarding',
+						freeze: true,
+						freeze_message: __('Resetting Onboarding...'),
+						callback: function () {
+							clearDismissed();
+							reloadWithAlert(__('Onboarding progress reset successfully'));
+						},
+					});
+				}
+			);
+		}
+
+		// The guide's "Done" button (shown once every step is finished) only hides it on the
+		// page. Tell the server too, so a guide brought back with "Show Onboarding" goes away
+		// again for this user.
+		function patchOnboardingDone() {
+			const Widget = frappe.widget && frappe.widget.widget_factory && frappe.widget.widget_factory.onboarding;
+			if (!Widget || Widget.prototype.__oc_patched) return;
+
+			const original_hide = Widget.prototype.hide;
+			Widget.prototype.hide = function () {
+				const finished = this.label === ONBOARDING_NAME && this.steps
+					&& this.get_required_steps().every((step) => step.is_complete || step.is_skipped);
+				if (finished) {
+					frappe.xcall(ONBOARDING_API + 'hide_onboarding');
+				}
+				return original_hide.apply(this, arguments);
+			};
+			Widget.prototype.__oc_patched = true;
+		}
+
+		patchOnboardingDone();
+
+		function getWorkspacePage() {
+			if (frappe.workspace && frappe.workspace.page) {
+				return frappe.workspace.page;
+			}
+			const cur_page = frappe.container && frappe.container.page;
+			if (cur_page && cur_page.page) {
+				return cur_page.page;
+			}
+			for (let key in (frappe.pages || {})) {
+				if (key.toLowerCase().includes('one compliance') || key.toLowerCase().includes('one-compliance')) {
+					return frappe.pages[key].page || frappe.pages[key];
+				}
+			}
+			return null;
+		}
+
+		function checkAndAddButtons() {
+			const route = (frappe.get_route && frappe.get_route()) || [];
+			const route_str = ((frappe.get_route_str && frappe.get_route_str()) || route.join('/')).toLowerCase();
+
+			const is_one_compliance =
+				route_str.includes('one compliance') ||
+				route_str.includes('one-compliance') ||
+				(route[0] && route[0].toLowerCase() === 'workspaces' && route[1] && route[1].toLowerCase() === 'one compliance');
+
+			if (!is_one_compliance) return;
+
+			// Locate 3-dots menu button / menu group across Frappe header variants
+			const $dots = $(
+				'.page-head:visible .menu-btn-group, ' +
+				'.page-head:visible [data-label="Menu"], ' +
+				'.page-head:visible button[aria-label="Menu"], ' +
+				'.page-head:visible button:has([href*="dot-horizontal"]), ' +
+				'.page-actions:visible .menu-btn-group, ' +
+				'.page-actions:visible button:has([href*="dot-horizontal"])'
+			).first();
+
+			const $custom_actions = $(
+				'.page-head:visible .custom-actions, ' +
+				'.layout-main-section .custom-actions:visible, ' +
+				'.page-actions:visible .custom-actions'
+			).first();
+
+			const $std_actions = $(
+				'.page-head:visible .standard-actions, ' +
+				'.page-actions:visible .standard-actions'
+			).first();
+
+			let $btn_group = $('#oc-onboarding-btn-group');
+
+			if ($btn_group.length) {
+				// Ensure it remains positioned BEFORE the 3 dots
+				if ($dots.length && ($dots.nextAll().filter('#oc-onboarding-btn-group').length || $btn_group.prevAll().filter('.menu-btn-group, button:has([href*="dot-horizontal"])').length)) {
+					$dots.before($btn_group);
+				}
+				return;
+			}
+
+			$btn_group = $(`
+				<div class="dropdown inline-block mr-2" id="oc-onboarding-btn-group" style="display: inline-flex; align-items: center; vertical-align: middle; margin-right: 8px;">
+					<button class="btn btn-default btn-xs dropdown-toggle" type="button" data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+						${__('Onboarding')}
+					</button>
+					<div class="dropdown-menu dropdown-menu-right">
+						<a class="dropdown-item" href="#" id="oc-show-onboarding-btn">
+							<i class="fa fa-eye fa-fw mr-2"></i>${__('Show Onboarding')}
+						</a>
+						<a class="dropdown-item text-danger" href="#" id="oc-reset-onboarding-btn" style="color: #e24c4c !important;">
+							<i class="fa fa-refresh fa-fw mr-2 text-danger" style="color: #e24c4c !important;"></i>${__('Reset Onboarding Progress')}
+						</a>
+					</div>
+				</div>
+			`);
+
+			// Position strictly BEFORE (to the left of) the 3-dots button
+			if ($custom_actions.length) {
+				$custom_actions.removeClass('hide hidden-xs hidden-md');
+				$custom_actions.append($btn_group);
+			} else if ($dots.length) {
+				$dots.before($btn_group);
+			} else if ($std_actions.length) {
+				$std_actions.before($btn_group);
+			} else {
+				const $page_actions = $(
+					'.page-head:visible .page-actions, .layout-main-section .page-actions:visible'
+				).first();
+				if ($page_actions.length) {
+					$page_actions.prepend($btn_group);
+				} else {
+					$('.page-head:visible').first().prepend($btn_group);
+				}
+			}
+
+			$('#oc-show-onboarding-btn').on('click', function (e) {
+				e.preventDefault();
+				restoreOnboarding();
+			});
+
+			$('#oc-reset-onboarding-btn').on('click', function (e) {
+				e.preventDefault();
+				resetOnboarding();
+			});
+		}
+
+		if (frappe.router && frappe.router.on) {
+			frappe.router.on('change', function () {
+				setTimeout(checkAndAddButtons, 200);
+				setTimeout(checkAndAddButtons, 600);
+				setTimeout(checkAndAddButtons, 1200);
+			});
+		}
+
+		// Workspace view render hook
+		$(document).on('workspace-page-loaded', function () {
+			setTimeout(checkAndAddButtons, 200);
+		});
+
+		setInterval(function () {
+			const route = (frappe.get_route && frappe.get_route()) || [];
+			const route_str = ((frappe.get_route_str && frappe.get_route_str()) || route.join('/')).toLowerCase();
+			if ((route_str.includes('one compliance') || route_str.includes('one-compliance')) && !$('#oc-onboarding-btn-group').length) {
+				checkAndAddButtons();
+			}
+		}, 800);
+	}
+
+	// =========================
 	// Init
 	// =========================
 	injectStyles();
 	boot();
 	startSync();
+	setupWorkspaceOnboardingButtons();
 })();

@@ -1,0 +1,21 @@
+{
+ "action": "Create Entry",
+ "action_label": "Create Compliance Agreement",
+ "creation": "2026-11-03 09:52:14.138522",
+ "docstatus": 0,
+ "doctype": "Onboarding Step",
+ "form_tour": "Create Compliance Agreement Tour",
+ "idx": 0,
+ "is_complete": 0,
+ "is_single": 0,
+ "is_skipped": 0,
+ "modified": "2026-11-03 16:32:08.977849",
+ "modified_by": "Administrator",
+ "name": "Create Compliance Agreement",
+ "owner": "Administrator",
+ "reference_document": "Compliance Agreement",
+ "show_form_tour": 1,
+ "show_full_form": 1,
+ "title": "Create Compliance Agreement",
+ "validate_action": 1
+}

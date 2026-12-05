@@ -1,0 +1,21 @@
+{
+ "action": "Create Entry",
+ "action_label": "Create Project Template",
+ "creation": "2026-11-03 09:52:14.126985",
+ "docstatus": 0,
+ "doctype": "Onboarding Step",
+ "form_tour": "Create Project Template Tour",
+ "idx": 0,
+ "is_complete": 0,
+ "is_single": 0,
+ "is_skipped": 0,
+ "modified": "2026-11-03 16:32:08.976668",
+ "modified_by": "Administrator",
+ "name": "Create Project Template",
+ "owner": "Administrator",
+ "reference_document": "Project Template",
+ "show_form_tour": 1,
+ "show_full_form": 1,
+ "title": "Create Project Template",
+ "validate_action": 1
+}
