@@ -1,0 +1,10 @@
+{
+    "doctype": "Page",
+    "name": "compliance-desk-dashboard",
+    "page_name": "compliance-desk-dashboard",
+    "module": "One Compliance",
+    "title": "Compliance Desk Dashboard",
+    "standard": "Yes",
+    "roles": [],
+    "system_page": 0
+}

@@ -596,9 +596,25 @@
    "open_in_new_tab": 1,
    "show_arrow": 0,
    "type": "Link"
+  },
+  {
+   "added": 0,
+   "child": 1,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": "panel-top",
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "Compliance Desk Dashboard",
+   "link_to": "compliance-desk-dashboard",
+   "link_type": "Page",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
   }
  ],
- "modified": "2026-12-02 13:23:01.483210",
+ "modified": "2026-12-05 09:14:04.638000",
  "modified_by": "Administrator",
  "module": "One Compliance",
  "name": "One Compliance",
