@@ -1,0 +1,20 @@
+{
+ "action": "Go to Page",
+ "action_label": "Open Task Management Tool",
+ "creation": "2026-11-03 09:52:14.101426",
+ "docstatus": 0,
+ "doctype": "Onboarding Step",
+ "idx": 0,
+ "is_complete": 0,
+ "is_single": 0,
+ "is_skipped": 0,
+ "modified": "2026-11-03 16:32:08.978862",
+ "modified_by": "Administrator",
+ "name": "Explore Task Management Tool",
+ "owner": "Administrator",
+ "path": "task-management-tool",
+ "show_form_tour": 0,
+ "show_full_form": 0,
+ "title": "Explore Task Management Tool",
+ "validate_action": 0
+}

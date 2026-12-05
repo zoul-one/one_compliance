@@ -1,0 +1,56 @@
+{
+ "allow_roles": [
+  {
+   "role": "All"
+  },
+  {
+   "role": "Administrator"
+  },
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Head Of Department"
+  },
+  {
+   "role": "Executive"
+  }
+ ],
+ "creation": "2026-11-03 09:52:14.153193",
+ "docstatus": 0,
+ "doctype": "Module Onboarding",
+ "idx": 1,
+ "is_complete": 0,
+ "modified": "2026-11-17 10:22:16.743535",
+ "modified_by": "Administrator",
+ "module": "One Compliance",
+ "name": "One Compliance Onboarding",
+ "owner": "Administrator",
+ "steps": [
+  {
+   "is_optional": 0,
+   "step": "Create Compliance Settings"
+  },
+  {
+   "is_optional": 0,
+   "step": "Create Compliance Category"
+  },
+  {
+   "is_optional": 0,
+   "step": "Create Compliance Sub Category"
+  },
+  {
+   "is_optional": 0,
+   "step": "Create Project Template"
+  },
+  {
+   "is_optional": 0,
+   "step": "Create Compliance Agreement"
+  },
+  {
+   "is_optional": 0,
+   "step": "Explore Task Management Tool"
+  }
+ ],
+ "title": "Getting Started with One Compliance"
+}

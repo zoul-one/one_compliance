@@ -1,0 +1,21 @@
+{
+ "action": "Create Entry",
+ "action_label": "Create Compliance Settings",
+ "creation": "2026-11-03 09:52:14.120956",
+ "docstatus": 0,
+ "doctype": "Onboarding Step",
+ "form_tour": "Create Compliance Settings Tour",
+ "idx": 0,
+ "is_complete": 0,
+ "is_single": 1,
+ "is_skipped": 0,
+ "modified": "2026-11-03 16:32:08.963799",
+ "modified_by": "Administrator",
+ "name": "Create Compliance Settings",
+ "owner": "Administrator",
+ "reference_document": "Compliance Settings",
+ "show_form_tour": 1,
+ "show_full_form": 1,
+ "title": "Create Compliance Settings",
+ "validate_action": 1
+}

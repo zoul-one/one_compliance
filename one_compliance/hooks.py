@@ -262,7 +262,11 @@ scheduler_events = {
 # ------------------------------
 #
 override_whitelisted_methods = {
-	"frappe.desk.form.assign_to.add": "one_compliance.one_compliance.utils.add_custom"
+	"frappe.desk.form.assign_to.add": "one_compliance.one_compliance.utils.add_custom",
+	# per-user progress for One Compliance Onboarding (other onboardings pass through)
+	"frappe.desk.desktop.get_desktop_page": "one_compliance.one_compliance.api.onboarding.get_desktop_page",
+	"frappe.desk.desktop.update_onboarding_step": "one_compliance.one_compliance.api.onboarding.update_onboarding_step",
+	"frappe.desk.doctype.onboarding_step.onboarding_step.get_onboarding_steps": "one_compliance.one_compliance.api.onboarding.get_onboarding_steps",
 }
 #
 # each overriding function accepts a `data` argument;
