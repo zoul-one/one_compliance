@@ -1898,7 +1898,7 @@ function formatMonth(value) {
 .sales-filter-row {
     display: flex;
     justify-content: space-between;
-    align-items: flex-end;
+    align-items: center;
     flex-wrap: wrap;
     gap: 14px;
     padding: 16px 26px;

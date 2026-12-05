@@ -1,394 +1,396 @@
 <template>
-    <div class="project-status-grid">
-        <!-- TOTAL PROJECTS -->
-        <div class="status-card" data-tour="status-cards">
-            <div class="status-card-header">
-                <div class="status-heading">
-                    <span class="status-icon">
-                        <Icon name="lucide-folder-kanban" />
-                    </span>
-                    <span class="status-label">Total Projects</span>
-                </div>
-            </div>
-            <div class="status-value">
-                {{ hasData ? totalProjects : '—' }}
-            </div>
-        </div>
-        <!-- ASSIGNED PROJECTS -->
-        <div class="status-card assigned-card" data-tour="assigned-projects">
-            <div class="status-card-header">
-                <div class="status-heading">
-                    <span class="status-icon">
-                        <Icon name="lucide-clipboard-list" />
-                    </span>
-                    <span class="status-label">Assigned Projects</span>
-                </div>
-            </div>
-            <div class="status-value">
-                {{ hasData ? assignedProjectsCount : '—' }}
-            </div>
-            <!-- PROJECT PROGRESS POPUP -->
-            <div class="project-progress-popup">
-                <div class="popup-header">
-                    <span class="popup-title">Project Progress</span>
-                    <div class="popup-status-group">
-                        <button
-                            type="button"
-                            class="popup-count all-count"
-                            :class="{ active: activeFilter === 'all' }"
-                            @click="activeFilter = 'all'"
-                        >
-                            {{ projects.length }} All
-                        </button>
-                        <button
-                            type="button"
-                            class="popup-count working-count"
-                            :class="{ active: activeFilter === 'working' }"
-                            @click="activeFilter = 'working'"
-                        >
-                            {{ workingProjectsCount }} Working
-                        </button>
-                        <button
-                            type="button"
-                            class="popup-count completed-count"
-                            :class="{ active: activeFilter === 'completed' }"
-                            @click="activeFilter = 'completed'"
-                        >
-                            {{ completedProjectsCount }} Complete
-                        </button>
-                        <button
-                            type="button"
-                            class="popup-count overdue-count"
-                            :class="{ active: activeFilter === 'overdue' }"
-                            @click="activeFilter = 'overdue'"
-                        >
-                            {{ overdueProjectsCount }} Overdue
-                        </button>
-                    </div>
-                </div>
-                <!-- LOADING -->
-                <div v-if="loading && !hasData" class="popup-message">
-                    Loading projects...
-                </div>
-                <!-- ERROR -->
-                <div v-else-if="errorMessage" class="popup-message error-message">
-                    <span>{{ errorMessage }}</span>
-                    <button
-                        type="button"
-                        class="retry-button"
-                        @click="reloadProjects"
-                    >
-                        Retry
-                    </button>
-                </div>
-                <!-- EMPTY -->
-                <div
-                    v-else-if="filteredProjects.length === 0"
-                    class="popup-message"
-                >
-                    No projects found in this category.
-                </div>
-                <!-- FILTERED PROJECT LIST -->
-                <div
-                    v-else
-                    v-for="project in filteredProjects"
-                    :key="project.name"
-                    class="project-progress-item"
-                >
-                    <div class="project-progress-info">
-                        <span
-                            class="project-name"
-                            :title="project.project_name || project.name"
-                        >
-                            {{ project.project_name || project.name }}
+    <div class="project-status-cards">
+        <div class="project-status-grid">
+            <!-- TOTAL PROJECTS -->
+            <div class="status-card" data-tour="status-cards">
+                <div class="status-card-header">
+                    <div class="status-heading">
+                        <span class="status-icon">
+                            <Icon name="lucide-folder-kanban" />
                         </span>
-                        <span class="project-percentage">
-                            {{ formatProgress(project.progress) }}%
+                        <span class="status-label">Total Projects</span>
+                    </div>
+                </div>
+                <div class="status-value">
+                    {{ hasData ? totalProjects : '—' }}
+                </div>
+            </div>
+            <!-- ASSIGNED PROJECTS -->
+            <div class="status-card assigned-card" data-tour="assigned-projects">
+                <div class="status-card-header">
+                    <div class="status-heading">
+                        <span class="status-icon">
+                            <Icon name="lucide-clipboard-list" />
+                        </span>
+                        <span class="status-label">Assigned Projects</span>
+                    </div>
+                </div>
+                <div class="status-value">
+                    {{ hasData ? assignedProjectsCount : '—' }}
+                </div>
+                <!-- PROJECT PROGRESS POPUP -->
+                <div class="project-progress-popup">
+                    <div class="popup-header">
+                        <span class="popup-title">Project Progress</span>
+                        <div class="popup-status-group">
+                            <button
+                                type="button"
+                                class="popup-count all-count"
+                                :class="{ active: activeFilter === 'all' }"
+                                @click="activeFilter = 'all'"
+                            >
+                                {{ projects.length }} All
+                            </button>
+                            <button
+                                type="button"
+                                class="popup-count working-count"
+                                :class="{ active: activeFilter === 'working' }"
+                                @click="activeFilter = 'working'"
+                            >
+                                {{ workingProjectsCount }} Working
+                            </button>
+                            <button
+                                type="button"
+                                class="popup-count completed-count"
+                                :class="{ active: activeFilter === 'completed' }"
+                                @click="activeFilter = 'completed'"
+                            >
+                                {{ completedProjectsCount }} Complete
+                            </button>
+                            <button
+                                type="button"
+                                class="popup-count overdue-count"
+                                :class="{ active: activeFilter === 'overdue' }"
+                                @click="activeFilter = 'overdue'"
+                            >
+                                {{ overdueProjectsCount }} Overdue
+                            </button>
+                        </div>
+                    </div>
+                    <!-- LOADING -->
+                    <div v-if="loading && !hasData" class="popup-message">
+                        Loading projects...
+                    </div>
+                    <!-- ERROR -->
+                    <div v-else-if="errorMessage" class="popup-message error-message">
+                        <span>{{ errorMessage }}</span>
+                        <button
+                            type="button"
+                            class="retry-button"
+                            @click="reloadProjects"
+                        >
+                            Retry
+                        </button>
+                    </div>
+                    <!-- EMPTY -->
+                    <div
+                        v-else-if="filteredProjects.length === 0"
+                        class="popup-message"
+                    >
+                        No projects found in this category.
+                    </div>
+                    <!-- FILTERED PROJECT LIST -->
+                    <div
+                        v-else
+                        v-for="project in filteredProjects"
+                        :key="project.name"
+                        class="project-progress-item"
+                    >
+                        <div class="project-progress-info">
+                            <span
+                                class="project-name"
+                                :title="project.project_name || project.name"
+                            >
+                                {{ project.project_name || project.name }}
+                            </span>
+                            <span class="project-percentage">
+                                {{ formatProgress(project.progress) }}%
+                            </span>
+                        </div>
+                        <div class="progress-track">
+                            <div
+                                class="progress-fill"
+                                :class="{
+                                    'is-completed': formatProgress(project.progress) >= 100
+                                }"
+                                :style="{
+                                    width: formatProgress(project.progress) + '%'
+                                }"
+                            ></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PERSONAL PERFORMANCE OVERVIEW CARD -->
+            <div
+                class="status-card performance-card"
+                role="button"
+                tabindex="0"
+                aria-label="Open My Performance Overview"
+                @click="openPerformanceDetails"
+                @keydown.enter.prevent="openPerformanceDetails"
+                @keydown.space.prevent="openPerformanceDetails"
+            >
+                <div class="status-card-header">
+                    <div class="status-heading">
+                        <span class="status-icon performance-icon">
+                            <Icon name="lucide-chart-no-axes-column-increasing" />
+                        </span>
+                        <span class="status-label">Performance Overview</span>
+                    </div>
+                    <span class="performance-open-icon"><Icon name="lucide-arrow-up-right" /></span>
+                </div>
+
+                <div v-if="performanceLoading && !performanceData" class="performance-card-loading">
+                    Loading...
+                </div>
+                <div v-else-if="performanceError" class="performance-card-loading error-text">
+                    Unable to load performance
+                </div>
+                <template v-else-if="performanceData">
+                    <div class="performance-card-value">
+                        {{ performanceData.summary?.overdue_tasks ?? 0 }}
+                    </div>
+                    <div class="performance-card-caption">Overdue Tasks</div>
+                    <div class="performance-card-summary">
+                        <span>
+                            <span class="summary-dot overdue-dot"></span>
+                            Late check-ins
+                            <strong>{{ performanceData.summary?.late_checkins ?? 0 }}</strong>
+                        </span>
+                        <span>
+                            <span class="summary-dot collections-dot"></span>
+                            Early check-outs
+                            <strong>{{ performanceData.summary?.early_checkouts ?? 0 }}</strong>
                         </span>
                     </div>
-                    <div class="progress-track">
-                        <div
-                            class="progress-fill"
-                            :class="{
-                                'is-completed': formatProgress(project.progress) >= 100
-                            }"
-                            :style="{
-                                width: formatProgress(project.progress) + '%'
-                            }"
-                        ></div>
-                    </div>
-                </div>
+                </template>
+                <div v-else class="performance-card-loading">Performance data is unavailable</div>
             </div>
         </div>
 
-        <!-- PERSONAL PERFORMANCE OVERVIEW CARD -->
-        <div
-            class="status-card performance-card"
-            role="button"
-            tabindex="0"
-            aria-label="Open My Performance Overview"
-            @click="openPerformanceDetails"
-            @keydown.enter.prevent="openPerformanceDetails"
-            @keydown.space.prevent="openPerformanceDetails"
-        >
-            <div class="status-card-header">
-                <div class="status-heading">
-                    <span class="status-icon performance-icon">
-                        <Icon name="lucide-chart-no-axes-column-increasing" />
-                    </span>
-                    <span class="status-label">Performance Overview</span>
-                </div>
-                <span class="performance-open-icon"><Icon name="lucide-arrow-up-right" /></span>
-            </div>
-
-            <div v-if="performanceLoading && !performanceData" class="performance-card-loading">
-                Loading...
-            </div>
-            <div v-else-if="performanceError" class="performance-card-loading error-text">
-                Unable to load performance
-            </div>
-            <template v-else-if="performanceData">
-                <div class="performance-card-value">
-                    {{ performanceData.summary?.overdue_tasks ?? 0 }}
-                </div>
-                <div class="performance-card-caption">Overdue Tasks</div>
-                <div class="performance-card-summary">
-                    <span>
-                        <span class="summary-dot overdue-dot"></span>
-                        Late check-ins
-                        <strong>{{ performanceData.summary?.late_checkins ?? 0 }}</strong>
-                    </span>
-                    <span>
-                        <span class="summary-dot collections-dot"></span>
-                        Early check-outs
-                        <strong>{{ performanceData.summary?.early_checkouts ?? 0 }}</strong>
-                    </span>
-                </div>
-            </template>
-            <div v-else class="performance-card-loading">Performance data is unavailable</div>
-        </div>
-    </div>
-
-    <!-- PERSONAL PERFORMANCE DETAILS MODAL -->
-    <div v-if="showPerformanceModal" class="performance-modal-backdrop" @click.self="closePerformanceDetails">
-        <section class="performance-modal" role="dialog" aria-modal="true" aria-labelledby="performance-modal-title">
-            <header class="performance-modal-header">
-                <div>
-                    <div class="performance-modal-heading">
-                        <span class="performance-modal-icon"><Icon name="lucide-chart-no-axes-column-increasing" /></span>
-                        <h2 id="performance-modal-title">My Performance Overview</h2>
+        <!-- PERSONAL PERFORMANCE DETAILS MODAL -->
+        <div v-if="showPerformanceModal" class="performance-modal-backdrop" @click.self="closePerformanceDetails">
+            <section class="performance-modal" role="dialog" aria-modal="true" aria-labelledby="performance-modal-title">
+                <header class="performance-modal-header">
+                    <div>
+                        <div class="performance-modal-heading">
+                            <span class="performance-modal-icon"><Icon name="lucide-chart-no-axes-column-increasing" /></span>
+                            <h2 id="performance-modal-title">My Performance Overview</h2>
+                        </div>
+                        <p class="performance-modal-subtitle">Your attendance, leave and task performance</p>
                     </div>
-                    <p class="performance-modal-subtitle">Your attendance, leave and task performance</p>
-                </div>
-                <button type="button" class="performance-modal-close" aria-label="Close performance overview" @click="closePerformanceDetails"><Icon name="lucide-x" /></button>
-            </header>
+                    <button type="button" class="performance-modal-close" aria-label="Close performance overview" @click="closePerformanceDetails"><Icon name="lucide-x" /></button>
+                </header>
 
-            <div id="performance-filters" class="performance-filters" ref="performanceFiltersRef">
-                <div class="performance-period-controls">
-                    <TabButtons
-                        v-model="performancePeriodMode"
-                        :options="performancePeriodOptions"
-                        class="performance-period-tabs"
-                        aria-label="Performance period"
-                        @update:model-value="handlePerformanceModeChange"
-                    />
+                <div id="performance-filters" class="performance-filters" ref="performanceFiltersRef">
+                    <div class="performance-period-controls">
+                        <TabButtons
+                            v-model="performancePeriodMode"
+                            :options="performancePeriodOptions"
+                            class="performance-period-tabs"
+                            aria-label="Performance period"
+                            @update:model-value="handlePerformanceModeChange"
+                        />
 
-                    <div v-if="performancePeriodMode === 'monthly' && !performanceAdvancedActive" class="performance-period-selects">
-                        <Select
-                            :model-value="performanceSelectedMonth"
-                            :options="performanceMonthOptions"
-                            placeholder="Month"
-                            aria-label="Select month"
-                            class="performance-select-month"
-                            size="md"
-                            side="bottom"
-                            align="start"
-                            @update:model-value="handlePerformanceMonthChange"
-                        />
-                        <Select
-                            :model-value="performanceSelectedYear"
-                            :options="performanceYearOptions"
-                            placeholder="Year"
-                            aria-label="Select year"
-                            class="performance-select-year"
-                            size="md"
-                            side="bottom"
-                            align="start"
-                            @update:model-value="handlePerformanceYearChange"
-                        />
-                    </div>
-                    <div v-else-if="performancePeriodMode === 'yearly' && !performanceAdvancedActive" class="performance-period-selects">
-                        <Select
-                            :model-value="performanceSelectedYear"
-                            :options="performanceYearOptions"
-                            placeholder="Year"
-                            aria-label="Select year"
-                            class="performance-select-year"
-                            size="md"
-                            side="bottom"
-                            align="start"
-                            @update:model-value="handlePerformanceYearChange"
-                        />
+                        <div v-if="performancePeriodMode === 'monthly' && !performanceAdvancedActive" class="performance-period-selects">
+                            <Select
+                                :model-value="performanceSelectedMonth"
+                                :options="performanceMonthOptions"
+                                placeholder="Month"
+                                aria-label="Select month"
+                                class="performance-select-month"
+                                size="md"
+                                side="bottom"
+                                align="start"
+                                @update:model-value="handlePerformanceMonthChange"
+                            />
+                            <Select
+                                :model-value="performanceSelectedYear"
+                                :options="performanceYearOptions"
+                                placeholder="Year"
+                                aria-label="Select year"
+                                class="performance-select-year"
+                                size="md"
+                                side="bottom"
+                                align="start"
+                                @update:model-value="handlePerformanceYearChange"
+                            />
+                        </div>
+                        <div v-else-if="performancePeriodMode === 'yearly' && !performanceAdvancedActive" class="performance-period-selects">
+                            <Select
+                                :model-value="performanceSelectedYear"
+                                :options="performanceYearOptions"
+                                placeholder="Year"
+                                aria-label="Select year"
+                                class="performance-select-year"
+                                size="md"
+                                side="bottom"
+                                align="start"
+                                @update:model-value="handlePerformanceYearChange"
+                            />
+                        </div>
+
+                        <button type="button" class="performance-calendar-button" aria-label="Open advanced date range" title="Advanced date range" @click="toggleAdvancedPerformanceRange">
+                            <Icon name="lucide-calendar-days" />
+                        </button>
                     </div>
 
-                    <button type="button" class="performance-calendar-button" aria-label="Open advanced date range" title="Advanced date range" @click="toggleAdvancedPerformanceRange">
-                        <Icon name="lucide-calendar-days" />
-                    </button>
-                </div>
-
-                <div
-                    v-if="performanceAdvancedOpen"
-                    class="performance-advanced-panel"
-                    @pointerdown.stop
-                    @click.stop
-                >
-                    <div class="performance-advanced-title">Advanced date range</div>
-                    <div class="performance-advanced-date-field">
-                        <span>From</span>
-                        <DatePicker
-                            v-model="performanceAdvancedFrom"
-                            placeholder="Start date"
-                            format="DD MMM YYYY"
-                            :max="performanceTodayString"
-                            side="bottom"
-                            align="start"
-                            size="md"
-                        />
-                    </div>
-                    <div class="performance-advanced-date-field">
-                        <span>To</span>
-                        <DatePicker
-                            v-model="performanceAdvancedTo"
-                            placeholder="End date"
-                            format="DD MMM YYYY"
-                            :min="performanceAdvancedFrom || undefined"
-                            :max="performanceTodayString"
-                            side="bottom"
-                            align="start"
-                            size="md"
-                        />
-                    </div>
-                    <Button
-                        class="performance-apply-button"
-                        :disabled="performanceLoading || !!performanceAdvancedDateError"
-                        :loading="performanceLoading"
-                        size="md"
-                        variant="solid"
-                        theme="gray"
-                        @click="applyAdvancedPerformanceRange"
+                    <div
+                        v-if="performanceAdvancedOpen"
+                        class="performance-advanced-panel"
+                        @pointerdown.stop
+                        @click.stop
                     >
-                        Apply range
-                    </Button>
-                    <p v-if="performanceAdvancedDateError" class="performance-date-error">{{ performanceAdvancedDateError }}</p>
+                        <div class="performance-advanced-title">Advanced date range</div>
+                        <div class="performance-advanced-date-field">
+                            <span>From</span>
+                            <DatePicker
+                                v-model="performanceAdvancedFrom"
+                                placeholder="Start date"
+                                format="DD MMM YYYY"
+                                :max="performanceTodayString"
+                                side="bottom"
+                                align="start"
+                                size="md"
+                            />
+                        </div>
+                        <div class="performance-advanced-date-field">
+                            <span>To</span>
+                            <DatePicker
+                                v-model="performanceAdvancedTo"
+                                placeholder="End date"
+                                format="DD MMM YYYY"
+                                :min="performanceAdvancedFrom || undefined"
+                                :max="performanceTodayString"
+                                side="bottom"
+                                align="start"
+                                size="md"
+                            />
+                        </div>
+                        <Button
+                            class="performance-apply-button"
+                            :disabled="performanceLoading || !!performanceAdvancedDateError"
+                            :loading="performanceLoading"
+                            size="md"
+                            variant="solid"
+                            theme="gray"
+                            @click="applyAdvancedPerformanceRange"
+                        >
+                            Apply range
+                        </Button>
+                        <p v-if="performanceAdvancedDateError" class="performance-date-error">{{ performanceAdvancedDateError }}</p>
+                    </div>
+
+                    <span v-if="performanceData?.period" class="performance-period-caption">
+                        {{ performanceAdvancedActive ? 'Custom range' : performancePeriodLabel }}:
+                        {{ formatDate(performanceData.period.from_date) }} – {{ formatDate(performanceData.period.to_date) }}
+                    </span>
                 </div>
 
-                <span v-if="performanceData?.period" class="performance-period-caption">
-                    {{ performanceAdvancedActive ? 'Custom range' : performancePeriodLabel }}:
-                    {{ formatDate(performanceData.period.from_date) }} – {{ formatDate(performanceData.period.to_date) }}
-                </span>
-            </div>
-
-            <div v-if="performanceError" class="performance-empty error-text">
-                {{ performanceError }}
-                <button type="button" class="retry-button" @click="reloadPerformance">Retry</button>
-            </div>
-            <div v-else-if="performanceLoading && !performanceData" class="performance-empty">
-                Loading your performance metrics...
-            </div>
-            <template v-else-if="performanceData">
-                <div class="performance-kpi-grid">
-                    <article class="performance-kpi">
-                        <span>Employee</span>
-                        <strong>{{ performanceData.summary?.employees ?? performanceData.employees?.length ?? 0 }}</strong>
-                        <small>Your linked employee record</small>
-                    </article>
-                    <article class="performance-kpi">
-                        <span>Late check-ins</span>
-                        <strong>{{ performanceData.summary?.late_checkins ?? 0 }}</strong>
-                        <small>Attendance days</small>
-                    </article>
-                    <article class="performance-kpi">
-                        <span>Early check-outs</span>
-                        <strong>{{ performanceData.summary?.early_checkouts ?? 0 }}</strong>
-                        <small>Attendance days</small>
-                    </article>
-                    <article class="performance-kpi">
-                        <span>On-time attendance</span>
-                        <strong>{{ performanceData.summary?.on_time_days ?? 0 }}</strong>
-                        <small>Present days not flagged late</small>
-                    </article>
-                    <article class="performance-kpi">
-                        <span>LOP leave</span>
-                        <strong>{{ formatPerformanceNumber(performanceData.summary?.lop_days) }}</strong>
-                        <small>Approved leave days</small>
-                    </article>
-                    <article class="performance-kpi">
-                        <span>Overdue tasks</span>
-                        <strong>{{ performanceData.summary?.overdue_tasks ?? 0 }}</strong>
-                        <small>Late-completed and still-pending tasks</small>
-                    </article>
-                    <article class="performance-kpi">
-                        <span>Pending overdue tasks</span>
-                        <strong>{{ performanceData.summary?.pending_overdue_tasks ?? 0 }}</strong>
-                        <small>Overdue tasks not yet completed</small>
-                    </article>
-                    <article class="performance-kpi">
-                        <span>Overdue projects</span>
-                        <strong>{{ performanceData.summary?.overdue_projects ?? 0 }}</strong>
-                        <small>Active projects past expected end date</small>
-                    </article>
+                <div v-if="performanceError" class="performance-empty error-text">
+                    {{ performanceError }}
+                    <button type="button" class="retry-button" @click="reloadPerformance">Retry</button>
                 </div>
+                <div v-else-if="performanceLoading && !performanceData" class="performance-empty">
+                    Loading your performance metrics...
+                </div>
+                <template v-else-if="performanceData">
+                    <div class="performance-kpi-grid">
+                        <article class="performance-kpi">
+                            <span>Employee</span>
+                            <strong>{{ performanceData.summary?.employees ?? performanceData.employees?.length ?? 0 }}</strong>
+                            <small>Your linked employee record</small>
+                        </article>
+                        <article class="performance-kpi">
+                            <span>Late check-ins</span>
+                            <strong>{{ performanceData.summary?.late_checkins ?? 0 }}</strong>
+                            <small>Attendance days</small>
+                        </article>
+                        <article class="performance-kpi">
+                            <span>Early check-outs</span>
+                            <strong>{{ performanceData.summary?.early_checkouts ?? 0 }}</strong>
+                            <small>Attendance days</small>
+                        </article>
+                        <article class="performance-kpi">
+                            <span>On-time attendance</span>
+                            <strong>{{ performanceData.summary?.on_time_days ?? 0 }}</strong>
+                            <small>Present days not flagged late</small>
+                        </article>
+                        <article class="performance-kpi">
+                            <span>LOP leave</span>
+                            <strong>{{ formatPerformanceNumber(performanceData.summary?.lop_days) }}</strong>
+                            <small>Approved leave days</small>
+                        </article>
+                        <article class="performance-kpi">
+                            <span>Overdue tasks</span>
+                            <strong>{{ performanceData.summary?.overdue_tasks ?? 0 }}</strong>
+                            <small>Late-completed and still-pending tasks</small>
+                        </article>
+                        <article class="performance-kpi">
+                            <span>Pending overdue tasks</span>
+                            <strong>{{ performanceData.summary?.pending_overdue_tasks ?? 0 }}</strong>
+                            <small>Overdue tasks not yet completed</small>
+                        </article>
+                        <article class="performance-kpi">
+                            <span>Overdue projects</span>
+                            <strong>{{ performanceData.summary?.overdue_projects ?? 0 }}</strong>
+                            <small>Active projects past expected end date</small>
+                        </article>
+                    </div>
 
-                <section class="performance-table-section">
-                    <div class="performance-table-heading">
-                        <h3>My Performance</h3>
-                        <span>{{ performanceData.employees?.length ?? 0 }} employee record</span>
-                    </div>
-                    <div class="performance-table-wrap">
-                        <table class="performance-table">
-                            <thead>
-                                <tr>
-                                    <th>Employee</th>
-                                    <th>Department</th>
-                                    <th>Late</th>
-                                    <th>Early</th>
-                                    <th>On time</th>
-                                    <th>LOP</th>
-                                    <th>Assigned tasks</th>
-                                    <th>Completed</th>
-                                    <th>Completed on time</th>
-                                    <th>Overdue</th>
-                                    <th>Pending overdue</th>
-                                    <th>Completion rate</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="employee in performanceData.employees" :key="employee.employee">
-                                    <td>
-                                        <strong>{{ employee.employee_name }}</strong>
-                                        <small>{{ employee.designation || employee.employee }}</small>
-                                    </td>
-                                    <td>{{ employee.department || '—' }}</td>
-                                    <td>{{ employee.attendance?.late ?? 0 }}</td>
-                                    <td>{{ employee.attendance?.early ?? 0 }}</td>
-                                    <td>{{ employee.attendance?.on_time ?? 0 }}</td>
-                                    <td>{{ formatPerformanceNumber(employee.attendance?.lop_days) }}</td>
-                                    <td>{{ employee.tasks?.assigned ?? 0 }}</td>
-                                    <td>{{ employee.tasks?.completed ?? 0 }}</td>
-                                    <td>{{ employee.tasks?.completed_on_time ?? 0 }}</td>
-                                    <td>{{ employee.tasks?.overdue ?? 0 }}</td>
-                                    <td>{{ employee.tasks?.pending_overdue ?? 0 }}</td>
-                                    <td>{{ formatPerformanceNumber(employee.tasks?.completion_rate) }}%</td>
-                                </tr>
-                                <tr v-if="!performanceData.employees?.length">
-                                    <td colspan="12" class="performance-empty-cell">No employee performance data found.</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-            </template>
-        </section>
+                    <section class="performance-table-section">
+                        <div class="performance-table-heading">
+                            <h3>My Performance</h3>
+                            <span>{{ performanceData.employees?.length ?? 0 }} employee record</span>
+                        </div>
+                        <div class="performance-table-wrap">
+                            <table class="performance-table">
+                                <thead>
+                                    <tr>
+                                        <th>Employee</th>
+                                        <th>Department</th>
+                                        <th>Late</th>
+                                        <th>Early</th>
+                                        <th>On time</th>
+                                        <th>LOP</th>
+                                        <th>Assigned tasks</th>
+                                        <th>Completed</th>
+                                        <th>Completed on time</th>
+                                        <th>Overdue</th>
+                                        <th>Pending overdue</th>
+                                        <th>Completion rate</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="employee in performanceData.employees" :key="employee.employee">
+                                        <td>
+                                            <strong>{{ employee.employee_name }}</strong>
+                                            <small>{{ employee.designation || employee.employee }}</small>
+                                        </td>
+                                        <td>{{ employee.department || '—' }}</td>
+                                        <td>{{ employee.attendance?.late ?? 0 }}</td>
+                                        <td>{{ employee.attendance?.early ?? 0 }}</td>
+                                        <td>{{ employee.attendance?.on_time ?? 0 }}</td>
+                                        <td>{{ formatPerformanceNumber(employee.attendance?.lop_days) }}</td>
+                                        <td>{{ employee.tasks?.assigned ?? 0 }}</td>
+                                        <td>{{ employee.tasks?.completed ?? 0 }}</td>
+                                        <td>{{ employee.tasks?.completed_on_time ?? 0 }}</td>
+                                        <td>{{ employee.tasks?.overdue ?? 0 }}</td>
+                                        <td>{{ employee.tasks?.pending_overdue ?? 0 }}</td>
+                                        <td>{{ formatPerformanceNumber(employee.tasks?.completion_rate) }}%</td>
+                                    </tr>
+                                    <tr v-if="!performanceData.employees?.length">
+                                        <td colspan="12" class="performance-empty-cell">No employee performance data found.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </template>
+            </section>
+        </div>
     </div>
 </template>
 <script setup>
@@ -946,8 +948,20 @@ onBeforeUnmount(() => {
 .overdue-dot { background: #ef4444; }
 .collections-dot { background: #16a34a; }
 .performance-modal-backdrop {
-    position: fixed; inset: 0; z-index: 10050; display: flex; align-items: center;
-    justify-content: center; padding: 24px; background: rgba(15, 23, 42, 0.48);
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 24px;
+    /* Stop parent page layout rules from pushing or shrinking it */
+    margin: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: none !important;
+    background: rgba(15, 23, 42, 0.48);
     backdrop-filter: blur(4px);
 }
 .performance-modal {
