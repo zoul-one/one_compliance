@@ -132,6 +132,9 @@ override_doctype_class = {
 	"Task": "one_compliance.one_compliance.doc_events.task.CustomTask"
 }
 
+# extend (not override) so hrms' EmployeeProject override keeps working
+extend_doctype_class = {"Project": "one_compliance.one_compliance.doc_events.project.ProjectOverdueMixin"}
+
 # Document Events
 # ---------------
 # Hook on document methods and events

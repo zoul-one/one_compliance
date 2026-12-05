@@ -310,10 +310,9 @@ class CustomTask(Task):
 		self.update_project()
 
 	def update_status(self):
-		if self.status not in ("Cancelled", "Completed", "Hold") and self.exp_end_date:
-			from datetime import datetime
-
-			if self.exp_end_date < datetime.now().date():
+		if self.status not in ("Cancelled", "Completed", "Hold", "Overdue") and self.exp_end_date:
+			# getdate: exp_end_date may come back as a datetime
+			if getdate(self.exp_end_date) < getdate(today()):
 				self.db_set("status", "Overdue", update_modified=False)
 				self.update_project()
 
@@ -362,14 +361,22 @@ class CustomTask(Task):
 def set_tasks_as_overdue():
 	tasks = frappe.get_all(
 		"Task",
-		filters={"status": ["not in", ["Cancelled", "Completed", "Hold"]]},
+		filters={"status": ["not in", ["Cancelled", "Completed", "Hold", "Overdue"]]},
 		fields=["name", "status", "review_date"],
 	)
 	for task in tasks:
 		if task.status == "Pending Review":
 			if getdate(task.review_date) > getdate(today()):
 				continue
-		frappe.get_doc("Task", task.name).update_status()
+
+		try:
+			frappe.get_doc("Task", task.name).update_status()
+		except Exception:
+			frappe.log_error(
+				title=f"set_tasks_as_overdue failed for task {task.name}",
+				reference_doctype="Task",
+				reference_name=task.name,
+			)
 
 @frappe.whitelist()
 def append_users_to_project(doc, method):
