@@ -343,7 +343,6 @@
                     <section class="performance-table-section">
                         <div class="performance-table-heading">
                             <h3>My Performance</h3>
-                            <span>{{ performanceData.employees?.length ?? 0 }} employee record</span>
                         </div>
                         <div class="performance-table-wrap">
                             <table class="performance-table">
@@ -379,7 +378,13 @@
                                         <td>{{ employee.tasks?.completed_on_time ?? 0 }}</td>
                                         <td>{{ employee.tasks?.overdue ?? 0 }}</td>
                                         <td>{{ employee.tasks?.pending_overdue ?? 0 }}</td>
-                                        <td>{{ formatPerformanceNumber(employee.tasks?.completion_rate) }}%</td>
+                                        <td>
+                                            <span
+                                                :class="{ 'completion-rate-low': Number(employee.tasks?.completion_rate ?? 0) < 40 }"
+                                            >
+                                                {{ formatPerformanceNumber(employee.tasks?.completion_rate) }}%
+                                            </span>
+                                        </td>
                                     </tr>
                                     <tr v-if="!performanceData.employees?.length">
                                         <td colspan="12" class="performance-empty-cell">No employee performance data found.</td>
@@ -961,10 +966,11 @@ onBeforeUnmount(() => {
     width: auto !important;
     height: auto !important;
     max-width: none !important;
-    background: rgba(15, 23, 42, 0.48);
+    background: rgba(0, 0, 0, 0.5);
     backdrop-filter: blur(4px);
 }
 .performance-modal {
+    position: relative;
     width: min(1400px, 100%); max-height: min(90vh, 900px); overflow: auto;
     background: #fff; border: 1px solid #e5eaf0; border-radius: 6px;
     box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
@@ -975,9 +981,25 @@ onBeforeUnmount(() => {
 .performance-modal-icon { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; background: #f0fdf4; border: 1px solid #dcfce7; border-radius: 5px; color: #166534; }
 .performance-modal-icon :deep(svg) { width: 19px; height: 19px; }
 .performance-modal-subtitle { margin: 7px 0 0 45px; font-size: 12px; color: #94a3b8; }
-.performance-modal-close { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #e2e8f0; border-radius: 5px; background: #fff; color: #64748b; cursor: pointer; }
-.performance-modal-close:hover { background: #f8fafc; color: #1e293b; }
-.performance-modal-close :deep(svg) { width: 17px; height: 17px; }
+.performance-modal-close {
+    position: absolute;
+    top: 17px;
+    right: 17px;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background-color: #f3f4f6;
+    color: #374151;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.performance-modal-close:hover { background-color: #e5e7eb; }
+.performance-modal-close :deep(svg) { width: 16px; height: 16px; }
 .performance-filters { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 18px 26px; border-bottom: 1px solid #edf0f4; overflow: visible; }
 .performance-period-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .performance-period-tabs { flex: 0 0 auto; height: 40px; box-sizing: border-box; }
@@ -998,7 +1020,43 @@ onBeforeUnmount(() => {
 .performance-date-error { flex-basis: 100%; margin: 0; color: #b91c1c; font-size: 12px; }
 .performance-table { min-width: 1120px; }
 .performance-kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 22px 26px; }
-.performance-kpi { display: flex; flex-direction: column; gap: 7px; min-height: 104px; padding: 15px; border: 1px solid #e8edf2; border-radius: 4px; background: #fbfcfd; }
+.performance-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-height: 104px;
+    padding: 15px;
+    border: 1px solid #e8edf2;
+    border-radius: 4px;
+    background: #fbfcfd;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.045), 0 3px 8px rgba(15, 23, 42, 0.035);
+    transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+.performance-kpi:hover {
+    border-color: #dce4ec;
+    box-shadow: 0 3px 7px rgba(15, 23, 42, 0.07), 0 7px 14px rgba(15, 23, 42, 0.045);
+    transform: translateY(-2px);
+}
+
+.performance-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #e8edf2;
+    border-radius: 5px;
+    background: #fff;
+    box-shadow:
+        0 1px 3px rgba(15, 23, 42, 0.045),
+        0 4px 10px rgba(15, 23, 42, 0.04);
+    transition:
+        box-shadow 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.performance-table-wrap:hover {
+    border-color: #dce4ec;
+    box-shadow:
+        0 2px 5px rgba(15, 23, 42, 0.06),
+        0 6px 14px rgba(15, 23, 42, 0.055);
+}
 .performance-kpi span { color: #64748b; font-size: 13px; }
 .performance-kpi strong { color: #1e293b; font-size: 27px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .performance-kpi small { color: #94a3b8; font-size: 11px; }
@@ -1006,13 +1064,16 @@ onBeforeUnmount(() => {
 .performance-table-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
 .performance-table-heading h3 { margin: 0; color: #1e293b; font-size: 15px; font-weight: 600; }
 .performance-table-heading span { color: #94a3b8; font-size: 12px; }
-.performance-table-wrap { overflow-x: auto; border: 1px solid #e8edf2; border-radius: 4px; }
 .performance-table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 12px; }
 .performance-table th { padding: 12px 13px; text-align: left; color: #64748b; background: #f8fafc; font-weight: 600; border-bottom: 1px solid #e8edf2; }
 .performance-table td { padding: 12px 13px; color: #334155; border-bottom: 1px solid #f0f2f5; }
 .performance-table tbody tr:last-child td { border-bottom: 0; }
 .performance-table td:first-child { min-width: 180px; }
 .performance-table td:first-child small { display: block; margin-top: 3px; color: #94a3b8; }
+.performance-table .completion-rate-low {
+    color: #dc2626;
+    font-weight: 600;
+}
 .performance-empty, .performance-empty-cell { padding: 28px; text-align: center; color: #64748b; }
 .performance-empty-cell { text-align: center !important; }
 @media (max-width: 700px) {

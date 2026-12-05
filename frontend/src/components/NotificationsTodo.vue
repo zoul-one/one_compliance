@@ -1,12 +1,7 @@
 <template>
     <section class="activity-panel">
         <!-- COMBINED HEADER AND TAB SWITCHER -->
-        <div class="activity-header" >
-            <div class="activity-heading">
-                <h3>
-                    {{ activeTab === 'notifications' ? 'Notifications' : 'My To-Do' }}
-                </h3>
-            </div>
+        <div class="activity-header">
             <div class="activity-tabs">
                 <TabButtons
                     v-model="activeTab"
@@ -211,16 +206,14 @@
                         <h3>Edit Task</h3>
                         <p>Update your task details</p>
                     </div>
-                    <Button
-                        variant="ghost"
-                        theme="gray"
-                        size="sm"
+                    <button
+                        type="button"
+                        class="modal-close"
+                        aria-label="Close dialog"
                         @click="closeEditTask"
                     >
-                        <template #prefix>
-                            <Icon name="lucide-x" />
-                        </template>
-                    </Button>
+                        <Icon name="lucide-x" />
+                    </button>
                 </div>
                 <div class="todo-modal-body">
                     <FormControl
@@ -273,8 +266,10 @@
     </section>
 </template>
 <script setup>
-import { computed, reactive, ref, onMounted } from 'vue'
+import { computed, reactive, ref, onMounted,watch } from 'vue'
 import { Badge, Button, Icon, FormControl, TabButtons } from 'frappe-ui'
+
+
 // ==================================================
 // ACTIVE TAB
 // ==================================================
@@ -286,6 +281,10 @@ const props = defineProps({
     },
 })
 const activeTab = ref(props.initialTab)
+// Parent calls this on each open (component stays alive via v-show)
+defineExpose({
+    setTab: (tab) => { activeTab.value = tab },
+})
 const activityTabOptions = computed(() => [
     {
         label: unreadCount.value
@@ -486,6 +485,16 @@ const pendingTasksCount = computed(() =>
 const overdueTasksCount = computed(() =>
     todoTasks.value.filter(task => taskStatus(task) === 'Overdue').length
 )
+// --------------------------------------------------
+// SEND COUNTS UP (for toolbar badges)
+// --------------------------------------------------
+const emit = defineEmits(['counts-change'])
+
+watch(
+    [unreadCount, pendingTasksCount],
+    ([unread, pending]) => emit('counts-change', { unread, pending }),
+    { immediate: true }
+)
 // ==================================================
 // TODO FILTERS
 // ==================================================
@@ -653,25 +662,19 @@ async function saveTask() {
     border-bottom: 1px solid var(--border-color);
     flex-shrink: 0;
 }
-.activity-heading {
-    min-width: 0;
-}
-.activity-header h3 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 450;
-    color: var(--text-color);
-}
-.activity-header p {
-    margin: 4px 0 0;
-    font-size: 11px;
-    color: var(--text-muted);
-}
 .activity-tabs {
     display: flex;
     align-items: center;
     gap: 5px;
     flex-shrink: 0;
+    /* Leave clear space for the parent popup's close button. */
+    margin-right: 42px;
+}
+
+.activity-tabs :deep(button) {
+    min-height: 18px;
+    padding: 4px 12px;
+    font-size: 12px;
 }
 /* ==================================================
    SHARED SCROLLABLE AREA
@@ -1088,7 +1091,7 @@ async function saveTask() {
     align-items: center;
     justify-content: center;
     padding: 20px;
-    background: rgba(15, 23, 42, 0.58);
+    background: rgba(0, 0, 0, 0.5);
 }
 .todo-modal {
     width: 100%;
@@ -1105,12 +1108,38 @@ async function saveTask() {
 }
 .todo-modal-header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    padding: 18px 22px;
+    /* The modal has a 1px border, so 17px internal padding places
+       the close button exactly 18px from the modal's outer edges. */
+    padding: 17px;
     border-bottom: 1px solid var(--border-color);
     background: var(--surface-card);
+}
+
+.modal-close {
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background-color: #f3f4f6;
+    color: #374151;
+    cursor: pointer;
+}
+
+.modal-close:hover {
+    background-color: #e5e7eb;
+}
+
+.modal-close :deep(svg) {
+    width: 16px;
+    height: 16px;
 }
 .todo-modal-header h3 {
     margin: 0;
@@ -1185,9 +1214,13 @@ async function saveTask() {
     }
     .activity-tabs {
         width: 100%;
+        margin-right: 0;
     }
     .activity-tabs :deep(button) {
         flex: 1;
+        min-height: 34px;
+        padding: 7px 12px;
+        font-size: 12px;
     }
     .notification-item,
     .todo-item {
@@ -1199,7 +1232,11 @@ async function saveTask() {
     .todo-modal-backdrop {
         padding: 12px;
     }
-    .todo-modal-header,
+    .todo-modal-header {
+        /* Keep the standard 18px outer-edge close-button offset on mobile. */
+        padding: 17px;
+    }
+
     .todo-modal-body {
         padding: 15px;
     }
