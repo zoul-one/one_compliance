@@ -13,6 +13,26 @@ from one_compliance.one_compliance.utils import (
 	create_project_completion_todos,
 	send_notification,
 )
+
+
+class ProjectOverdueMixin:
+	def update_percent_complete(self):
+		"""
+		ERPNext resets every status other than Cancelled/On hold to Open or Completed.
+		Keep a project Overdue while its expected end date is past and it is not Completed.
+		"""
+		status_before = self.status
+		super().update_percent_complete()
+
+		if (
+			status_before in ("Open", "Overdue")
+			and self.status == "Open"
+			and self.expected_end_date
+			and getdate(self.expected_end_date) < getdate(today())
+		):
+			self.status = "Overdue"
+
+
 def validate(doc, method=None):
 	set_is_billable(doc)
 
@@ -156,7 +176,8 @@ def set_status_to_overdue():
 					):
 						extension_days = settings.overdue_extension_days
 
-			if extension_days:
+			# is_overdue = 1 means the project already got its one extension
+			if extension_days and not doc.is_overdue:
 				old_date = doc.expected_end_date
 				new_date = add_days(old_date, extension_days)
 				frappe.db.set_value("Project", doc.name, "expected_end_date", new_date)
