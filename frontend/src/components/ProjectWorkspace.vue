@@ -2027,7 +2027,7 @@ function projectStatusTheme(status) {
     box-sizing: border-box;
     padding: 20px;
 
-    background: rgba(15, 23, 42, 0.58);
+    background: rgba(0, 0, 0, 0.5);
 
     /* Blur the dashboard behind the popup */
     backdrop-filter: blur(5px);
@@ -2055,7 +2055,7 @@ function projectStatusTheme(status) {
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    padding: 18px 20px;
+    padding: 18px 18px;
     background: #ffffff;
     border-bottom: 1px solid #e5e7eb;
     flex-shrink: 0;

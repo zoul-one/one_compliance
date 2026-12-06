@@ -2,6 +2,8 @@
     <div class="employee-dashboard">
         <!-- Employee toolbar -->
         <EmployeeToolbar
+            :notification-count="unreadNotificationCount"
+            :todo-count="pendingTodoCount"
             @open-notifications="openActivityPopup('notifications')"
             @open-todo="openActivityPopup('todo')"
         />
@@ -15,7 +17,7 @@
 
         <!-- Shared Notifications / To-Do popup -->
         <div
-            v-if="showActivityPopup"
+            v-show="showActivityPopup"
             class="activity-popup-backdrop"
             @click.self="closeActivityPopup"
         >
@@ -32,10 +34,13 @@
                     title="Close"
                     @click="closeActivityPopup"
                 >
-                    ×
+                    <Icon name="lucide-x" />
                 </button>
 
-                <NotificationsTodo :initial-tab="activeActivityTab" />
+                <NotificationsTodo
+                    :initial-tab="activeActivityTab"
+                    @counts-change="handleCountsChange"
+                />
             </section>
         </div>
     </div>
@@ -43,6 +48,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { Icon } from 'frappe-ui'
 import EmployeeToolbar from '../components/EmployeeToolbar.vue'
 import ProjectStatusCards from '../components/associate/ProjectStatusCards.vue'
 import ProjectWorkspace from '../components/associate/ProjectWorkspace.vue'
@@ -50,14 +56,24 @@ import NotificationsTodo from '../components/NotificationsTodo.vue'
 
 const showActivityPopup = ref(false)
 const activeActivityTab = ref('notifications')
+const activityPanel = ref(null)
 
 function openActivityPopup(tab) {
     activeActivityTab.value = tab
+    activityPanel.value?.setTab(tab)   // switch tab every time it opens
     showActivityPopup.value = true
 }
 
 function closeActivityPopup() {
     showActivityPopup.value = false
+}
+
+const unreadNotificationCount = ref(0)
+const pendingTodoCount = ref(0)
+
+function handleCountsChange({ unread, pending }) {
+    unreadNotificationCount.value = unread
+    pendingTodoCount.value = pending
 }
 </script>
 
@@ -131,7 +147,7 @@ function closeActivityPopup() {
     height: 100vh;
     padding: 24px;
     box-sizing: border-box;
-    background: rgba(15, 23, 42, 0.58);
+    background: rgba(0, 0, 0, 0.5);
     backdrop-filter: blur(4px);
 }
 
@@ -178,29 +194,35 @@ function closeActivityPopup() {
     overflow-x: hidden;
 }
 
+/* Standard dashboard modal close button.
+   The popup has a 1px border, so 17px inset places the button
+   exactly 18px from its outer top and right edges. */
 .activity-popup-close {
     position: absolute;
-    top: 12px;
-    right: 12px;
+    top: 17px;
+    right: 17px;
     z-index: 30;
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
     width: 30px;
     height: 30px;
+    flex-shrink: 0;
     padding: 0;
     border: 0;
-    border-radius: 5px;
-    background: #f1f5f9;
-    color: #475569;
-    font-size: 22px;
-    line-height: 1;
+    border-radius: 6px;
+    background-color: #f3f4f6;
+    color: #374151;
     cursor: pointer;
 }
 
 .activity-popup-close:hover {
-    background: #e2e8f0;
-    color: #1e293b;
+    background-color: #e5e7eb;
+}
+
+.activity-popup-close :deep(svg) {
+    width: 16px;
+    height: 16px;
 }
 
 @media (max-width: 650px) {
