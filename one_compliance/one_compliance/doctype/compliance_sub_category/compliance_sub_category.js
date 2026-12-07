@@ -66,8 +66,7 @@ frappe.ui.form.on('Compliance Sub Category', {
         set_validation_for_day(frm);
     }
 
-    return validate_compliance_item_group(frm);
-},
+	},
 	day: function(frm){
 		set_validation_for_day(frm)
 	},
@@ -213,33 +212,4 @@ function set_filters(frm) {
 	  }
 	}
   });
-}
-
-function validate_compliance_item_group(frm) {
-    if (!frm.doc.is_billable || frm.doc.item_code) {
-        return;
-    }
-
-    return frappe.db.get_single_value(
-        'Compliance Settings',
-        'compliance_service_item_group'
-    ).then(item_group => {
-        if (!item_group) {
-            frappe.throw(
-                __('Please configure Compliance Service Item Group in Compliance Settings before creating a billable Sub Category.')
-            );
-        }
-
-        return frappe.db.get_value(
-            'Item Group',
-            item_group,
-            ['name', 'is_group']
-        ).then(r => {
-            if (!r.message || r.message.is_group) {
-                frappe.throw(
-                    __('Please select a valid non-group Item Group in Compliance Settings.')
-                );
-            }
-        });
-    });
 }
