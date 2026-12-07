@@ -40,7 +40,27 @@
                     <span>CUSTOMER</span>
                     <span>ASSIGNED TO</span>
                 </div>
-                <div
+                <template v-if="workspaceResource.loading">
+                    <div
+                        v-for="row in 5"
+                        :key="`project-skeleton-${row}`"
+                        class="project-item project-skeleton-row"
+                        aria-hidden="true"
+                    >
+                        <div class="project-item-content skeleton-stack">
+                            <Skeleton class="h-3 w-3/4 rounded" />
+                            <Skeleton class="h-2.5 w-1/2 rounded" />
+                        </div>
+                        <div class="project-customer">
+                            <Skeleton class="h-3 w-4/5 rounded" />
+                        </div>
+                        <div class="project-assignee">
+                            <Skeleton class="h-7 w-full rounded" />
+                        </div>
+                    </div>
+                </template>
+                <template v-else>
+                    <div
                     v-for="project in filteredProjects"
                     :key="project.id"
                     class="project-item"
@@ -101,15 +121,13 @@
                         </div>
                     </div>
                 </div>
-                <div v-if="workspaceResource.loading" class="empty-state">
-                    Loading your projects...
-                </div>
-                <div v-else-if="workspaceResource.error" class="empty-state">
+                <div v-if="!workspaceResource.loading && workspaceResource.error" class="empty-state">
                     Unable to load projects. Please refresh the page and try again.
                 </div>
                 <div v-else-if="!filteredProjects.length" class="empty-state">
                     No projects are currently assigned to you.
                 </div>
+                </template>
             </div>
             <div class="panel-footer">
                 <Button
@@ -150,7 +168,37 @@
                 </div>
             </div>
             <div class="task-list">
-                <template v-if="selectedProject">
+                <template v-if="workspaceResource.loading">
+                    <div class="task-table-header">
+                        <span>Name</span>
+                        <span>Deadline</span>
+                        <span>Status</span>
+                        <span>Quick Actions</span>
+                    </div>
+                    <div
+                        v-for="row in 5"
+                        :key="`task-skeleton-${row}`"
+                        class="task-item task-skeleton-row"
+                        aria-hidden="true"
+                    >
+                        <div class="task-item-content skeleton-stack">
+                            <Skeleton class="h-3 w-4/5 rounded" />
+                            <Skeleton class="h-2.5 w-1/3 rounded" />
+                        </div>
+                        <div class="task-end-date">
+                            <Skeleton class="h-3 w-3/4 rounded" />
+                        </div>
+                        <div class="task-status">
+                            <Skeleton class="h-5 w-16 rounded-full" />
+                        </div>
+                        <div class="task-quick-actions skeleton-actions">
+                            <Skeleton class="h-6 w-6 rounded" />
+                            <Skeleton class="h-6 w-6 rounded" />
+                            <Skeleton class="h-6 w-6 rounded" />
+                        </div>
+                    </div>
+                </template>
+                <template v-else-if="selectedProject">
                     <div class="task-table-header">
                         <span>Name</span>
                         <span>Deadline</span>
@@ -247,9 +295,6 @@
                         No tasks found for this filter.
                     </div>
                 </template>
-                <div v-else-if="workspaceResource.loading" class="empty-state">
-                    Loading project tasks...
-                </div>
                 <div v-else class="empty-state">
                     Select a project to view its tasks.
                 </div>
@@ -435,7 +480,7 @@
 </template>
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Badge, Button, Icon, HoverCard, createResource } from 'frappe-ui'
+import { Badge, Button, Icon, HoverCard, Skeleton, createResource } from 'frappe-ui'
 import { matchesProjectFilter } from '../utils/projectFilters'
 // --------------------------------------------------
 // FETCH PROJECT WORKSPACE DATA
@@ -1893,6 +1938,21 @@ function projectStatusTheme(status) {
     justify-content: center;
     min-width: 0;
 }
+.skeleton-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.project-skeleton-row,
+.task-skeleton-row {
+    pointer-events: none;
+}
+
+.skeleton-actions {
+    gap: 7px;
+}
+
 .empty-state {
     padding: 30px 12px;
     text-align: center;
