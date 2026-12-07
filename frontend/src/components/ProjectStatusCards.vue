@@ -12,7 +12,8 @@
                     </div>
                 </div>
                 <div class="status-value">
-                    {{ hasData ? totalProjects : '—' }}
+                    <Skeleton v-if="loading && !hasData" class="status-value-skeleton" />
+                    <template v-else>{{ hasData ? totalProjects : '—' }}</template>
                 </div>
             </div>
             <!-- ASSIGNED PROJECTS -->
@@ -26,7 +27,8 @@
                     </div>
                 </div>
                 <div class="status-value">
-                    {{ hasData ? assignedProjectsCount : '—' }}
+                    <Skeleton v-if="loading && !hasData" class="status-value-skeleton" />
+                    <template v-else>{{ hasData ? assignedProjectsCount : '—' }}</template>
                 </div>
                 <!-- PROJECT PROGRESS POPUP -->
                 <div class="project-progress-popup">
@@ -68,8 +70,14 @@
                         </div>
                     </div>
                     <!-- LOADING -->
-                    <div v-if="loading && !hasData" class="popup-message">
-                        Loading projects...
+                    <div v-if="loading && !hasData" class="popup-skeleton-list" aria-label="Loading projects">
+                        <div v-for="item in 4" :key="item" class="popup-skeleton-item">
+                            <div class="popup-skeleton-heading">
+                                <Skeleton class="popup-skeleton-name" />
+                                <Skeleton class="popup-skeleton-percent" />
+                            </div>
+                            <Skeleton class="popup-skeleton-progress" />
+                        </div>
                     </div>
                     <!-- ERROR -->
                     <div v-else-if="errorMessage" class="popup-message error-message">
@@ -142,8 +150,13 @@
                     <span class="performance-open-icon"><Icon name="lucide-arrow-up-right" /></span>
                 </div>
 
-                <div v-if="performanceLoading && !performanceData" class="performance-card-loading">
-                    Loading...
+                <div v-if="performanceLoading && !performanceData" class="performance-card-loading performance-card-skeleton" aria-label="Loading performance">
+                    <Skeleton class="performance-card-number-skeleton" />
+                    <Skeleton class="performance-card-caption-skeleton" />
+                    <div class="performance-card-summary-skeleton">
+                        <Skeleton class="performance-summary-skeleton" />
+                        <Skeleton class="performance-summary-skeleton" />
+                    </div>
                 </div>
                 <div v-else-if="performanceError" class="performance-card-loading error-text">
                     Unable to load performance
@@ -293,8 +306,33 @@
                     {{ performanceError }}
                     <button type="button" class="retry-button" @click="reloadPerformance">Retry</button>
                 </div>
-                <div v-else-if="performanceLoading && !performanceData" class="performance-empty">
-                    Loading your performance metrics...
+                <div v-else-if="performanceLoading && !performanceData" class="performance-loading-skeleton" aria-label="Loading performance metrics">
+                    <div class="performance-kpi-grid">
+                        <article v-for="item in 8" :key="item" class="performance-kpi performance-kpi-skeleton">
+                            <Skeleton class="performance-kpi-label-skeleton" />
+                            <Skeleton class="performance-kpi-value-skeleton" />
+                            <Skeleton class="performance-kpi-caption-skeleton" />
+                        </article>
+                    </div>
+                    <section class="performance-table-section">
+                        <div class="performance-table-heading">
+                            <h3>My Performance</h3>
+                        </div>
+                        <div class="performance-table-wrap">
+                            <table class="performance-table">
+                                <thead>
+                                    <tr>
+                                        <th v-for="item in 12" :key="item"><Skeleton class="performance-table-heading-skeleton" /></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="row in 4" :key="row">
+                                        <td v-for="column in 12" :key="column"><Skeleton class="performance-table-cell-skeleton" /></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
                 </div>
                 <template v-else-if="performanceData">
                     <div class="performance-kpi-grid">
@@ -405,7 +443,7 @@ import {
     isProjectCompleted,
 } from '../utils/projectFilters' 
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
-import { Button, DatePicker, Icon, Select, TabButtons, createResource } from 'frappe-ui'
+import { Button, DatePicker, Icon, Select, Skeleton, TabButtons, createResource } from 'frappe-ui'
 const projectResource = createResource({
     url: '/api/method/one_compliance.one_compliance.api.executive_dashboard.get_project_status_cards',
     auto: true,
@@ -1086,6 +1124,115 @@ onBeforeUnmount(() => {
     .performance-advanced-date-field, .performance-advanced-date-field :deep(button), .performance-advanced-date-field :deep([data-slot="control"]) { min-width: min(190px, 100%); }
     .performance-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; gap: 8px; }
     .performance-table-section { padding: 0 16px 16px; }
+}
+
+
+/* SKELETON LOADING */
+.status-value-skeleton {
+    display: inline-block;
+    width: 72px;
+    height: 30px;
+    vertical-align: middle;
+    border-radius: 4px;
+}
+
+.popup-skeleton-list {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.popup-skeleton-item {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.popup-skeleton-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.popup-skeleton-name {
+    width: 58%;
+    height: 12px;
+}
+
+.popup-skeleton-percent {
+    width: 34px;
+    height: 12px;
+}
+
+.popup-skeleton-progress {
+    width: 100%;
+    height: 7px;
+    border-radius: 10px;
+}
+
+.performance-card-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.performance-card-number-skeleton {
+    width: 54px;
+    height: 29px;
+    margin-top: 5px;
+}
+
+.performance-card-caption-skeleton {
+    width: 92px;
+    height: 12px;
+}
+
+.performance-card-summary-skeleton {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px 14px;
+    margin-top: 5px;
+}
+
+.performance-summary-skeleton {
+    width: 104px;
+    height: 11px;
+}
+
+.performance-kpi-skeleton {
+    justify-content: space-between;
+}
+
+.performance-kpi-label-skeleton {
+    width: 58%;
+    height: 13px;
+}
+
+.performance-kpi-value-skeleton {
+    width: 48px;
+    height: 27px;
+}
+
+.performance-kpi-caption-skeleton {
+    width: 76%;
+    height: 11px;
+}
+
+.performance-table-heading-skeleton {
+    display: block;
+    width: 62px;
+    height: 12px;
+}
+
+.performance-table-cell-skeleton {
+    display: block;
+    width: 54px;
+    height: 12px;
+}
+
+.performance-table td:first-child .performance-table-cell-skeleton {
+    width: 110px;
 }
 
 </style>

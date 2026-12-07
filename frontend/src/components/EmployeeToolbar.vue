@@ -55,23 +55,38 @@
                     </div>
                 </div>
                 <div class="employee-profile">
-                    <div class="employee-avatar">
-                        <Avatar
-                            :image="employee.image"
-                            :label="employee.name"
-                            size="2xl"
-                        />
-                    </div>
-                    <div class="employee-details">
-                        <h3>{{ employee.name }}</h3>
-                        <span class="employee-id">{{ employee.id }}</span>
-                        <Badge theme="blue" class="employee-designation-badge">
-                            {{ employee.designation || 'Designation not set' }}
-                        </Badge>
-                    </div>
+                    <template v-if="!isDaySummaryLoaded">
+                        <div class="employee-avatar">
+                            <Skeleton class="associate-skeleton-avatar" />
+                        </div>
+                        <div class="employee-details associate-profile-skeleton">
+                            <Skeleton class="associate-skeleton-name" />
+                            <Skeleton class="associate-skeleton-id" />
+                            <Skeleton class="associate-skeleton-badge" />
+                        </div>
+                    </template>
+                    <template v-else>
+                        <div class="employee-avatar">
+                            <Avatar
+                                :image="employee.image"
+                                :label="employee.name"
+                                size="2xl"
+                            />
+                        </div>
+                        <div class="employee-details">
+                            <h3>{{ employee.name }}</h3>
+                            <span class="employee-id">{{ employee.id }}</span>
+                            <Badge theme="blue" class="employee-designation-badge">
+                                {{ employee.designation || 'Designation not set' }}
+                            </Badge>
+                        </div>
+                    </template>
                 </div>
                 <div class="profile-footer">
-                    <span class="profile-status">
+                    <template v-if="!isDaySummaryLoaded">
+                        <Skeleton class="associate-skeleton-status" />
+                    </template>
+                    <span v-else class="profile-status">
                         <span class="status-dot"></span>
                         Active
                     </span>
@@ -90,7 +105,12 @@
                         <Icon name="lucide-clock" />
                     </button>
                     <span>Attendance</span>
+                    <Skeleton
+                        v-if="!isDaySummaryLoaded"
+                        class="associate-skeleton-attendance-badge"
+                    />
                     <Badge
+                        v-else
                         class="attendance-status-badge"
                         :theme="isCheckedIn ? 'green' : 'gray'"
                     >
@@ -105,8 +125,8 @@
                     <div class="attendance-history-header">
                         <span>Attendance — {{ attendanceMonthLabel }}</span>
                     </div>
-                    <div v-if="attendanceHistoryLoading" class="attendance-history-empty">
-                        Loading attendance...
+                    <div v-if="attendanceHistoryLoading" class="attendance-history-skeleton">
+                        <Skeleton v-for="row in 5" :key="row" class="attendance-history-skeleton-row" />
                     </div>
                     <div v-else-if="attendanceHistory.length" class="attendance-history-list">
                         <div
@@ -126,8 +146,12 @@
                     </div>
                 </div>
                 <div class="attendance-action">
+                    <Skeleton
+                        v-if="!isDaySummaryLoaded"
+                        class="associate-skeleton-attendance-button"
+                    />
                     <Button
-                        v-if="!isCheckedIn"
+                        v-else-if="!isCheckedIn"
                         variant="solid"
                         theme="green"
                         size="sm"
@@ -178,7 +202,11 @@
                             <Icon name="lucide-log-in" />
                             Check In
                         </span>
-                        <span class="time-value">
+                        <Skeleton
+                            v-if="!isDaySummaryLoaded"
+                            class="associate-skeleton-time"
+                        />
+                        <span v-else class="time-value">
                             {{ checkInTime || '--:--' }}
                         </span>
                     </div>
@@ -187,7 +215,11 @@
                             Check Out
                             <Icon name="lucide-log-out" />
                         </span>
-                        <span class="time-value">
+                        <Skeleton
+                            v-if="!isDaySummaryLoaded"
+                            class="associate-skeleton-time"
+                        />
+                        <span v-else class="time-value">
                             {{ checkOutTime || '--:--' }}
                         </span>
                     </div>
@@ -208,6 +240,29 @@
                     <span>Weekly Hours</span>
                 </div>
                 <div class="weekly-progress-list">
+                    <div
+                        v-if="weeklyHoursLoading"
+                        class="weekly-skeleton-list"
+                    >
+                        <div
+                            v-for="row in 3"
+                            :key="row"
+                            class="weekly-progress-row weekly-skeleton-row"
+                        >
+                            <div class="weekly-row-summary">
+                                <Skeleton class="weekly-skeleton-label" />
+                                <div class="weekly-row-total">
+                                    <Skeleton class="weekly-skeleton-hours" />
+                                    <Skeleton class="weekly-skeleton-target" />
+                                </div>
+                            </div>
+                            <div class="weekly-row-chart">
+                                <Skeleton class="weekly-skeleton-percent" />
+                                <Skeleton class="weekly-skeleton-track" />
+                            </div>
+                        </div>
+                    </div>
+                    <template v-else>
                     <div class="weekly-progress-row">
                         <div class="weekly-row-summary">
                             <span class="weekly-row-label">Check In / Out</span>
@@ -253,6 +308,7 @@
                             </div>
                         </div>
                     </div>
+                    </template>
                 </div>
             </section>
             <!-- 4. QUICK ACCESS -->
@@ -382,7 +438,15 @@
                                 v-if="activeTeamTab === 'leave'"
                                 class="team-dropdown-list"
                             >
-                                <div v-if="teamUpdatesLoading" class="team-empty-state"><span>Loading team updates...</span></div>
+                                <div v-if="teamUpdatesLoading" class="team-skeleton-list">
+                                    <div v-for="row in 3" :key="row" class="team-skeleton-row">
+                                        <Skeleton class="team-skeleton-avatar" />
+                                        <div class="team-skeleton-details">
+                                            <Skeleton class="team-skeleton-name" />
+                                            <Skeleton class="team-skeleton-meta" />
+                                        </div>
+                                    </div>
+                                </div>
                                 <div
                                     v-for="person in teamLeaves"
                                     :key="person.id"
@@ -413,7 +477,16 @@
                                 v-else
                                 class="team-dropdown-list"
                             >
-                                <div v-if="teamUpdatesLoading" class="team-empty-state"><span>Loading important dates...</span></div>
+                                <div v-if="teamUpdatesLoading" class="team-skeleton-list">
+                                    <div v-for="row in 3" :key="row" class="team-skeleton-row">
+                                        <Skeleton class="team-skeleton-date-icon" />
+                                        <div class="team-skeleton-details">
+                                            <Skeleton class="team-skeleton-name" />
+                                            <Skeleton class="team-skeleton-meta" />
+                                        </div>
+                                        <Skeleton class="team-skeleton-type" />
+                                    </div>
+                                </div>
                                 <div
                                     v-for="item in teamImportantDates"
                                     :key="item.id"
@@ -562,7 +635,7 @@
 </template>
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
-import { Avatar, Badge, Button, Icon, createResource } from 'frappe-ui'
+import { Avatar, Badge, Button, Icon, Skeleton, createResource } from 'frappe-ui'
 // --------------------------------------------------
 // EMPLOYEE PROFILE + TODAY'S ATTENDANCE
 // Reuses the existing dashboard API.
@@ -791,6 +864,7 @@ async function loadAttendanceHistory() {
 // The backend returns this value as weekly_target_hours.
 // --------------------------------------------------
 const weeklyData = ref([])
+const weeklyHoursLoading = ref(true)
 const attendanceHours = ref('0.0')
 const timesheetHours = ref('0.0')
 const effectiveHours = ref('0.0')
@@ -838,6 +912,8 @@ async function loadWeeklyHours() {
         }))
     } catch (error) {
         console.error('Unable to load weekly working hours:', error)
+    } finally {
+        weeklyHoursLoading.value = false
     }
 }
 // --------------------------------------------------
@@ -1141,6 +1217,8 @@ function showAttendanceMessage(message, type) {
     line-height: 1;
     font-variant-numeric: tabular-nums;
     pointer-events: none;
+    text-box: trim-both cap alphabetic;
+    padding-bottom: 1px;
 }
 
 /* Zero count: hidden, but still the same structure */
@@ -2090,5 +2168,129 @@ background 0.15s ease,
         width: min(350px, calc(100vw - 30px));
     }
 }
+
+/* ==================================================
+   LOADING SKELETONS
+================================================== */
+.associate-skeleton-avatar {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+}
+.associate-profile-skeleton {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+.associate-skeleton-name {
+    width: 150px;
+    height: 17px;
+}
+.associate-skeleton-id {
+    width: 88px;
+    height: 12px;
+}
+.associate-skeleton-badge {
+    width: 112px;
+    height: 20px;
+    border-radius: 999px;
+}
+.associate-skeleton-status {
+    width: 48px;
+    height: 12px;
+}
+.associate-skeleton-attendance-badge {
+    width: 58px;
+    height: 20px;
+    border-radius: 999px;
+    margin-left: auto;
+}
+.associate-skeleton-attendance-button {
+    width: 112px;
+    height: 34px;
+    border-radius: 6px;
+}
+.associate-skeleton-time {
+    width: 54px;
+    height: 16px;
+}
+.weekly-skeleton-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.weekly-skeleton-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.weekly-skeleton-label {
+    width: 105px;
+    height: 13px;
+}
+.weekly-skeleton-hours {
+    width: 34px;
+    height: 18px;
+}
+.weekly-skeleton-target {
+    width: 55px;
+    height: 12px;
+}
+.weekly-skeleton-percent {
+    width: 82px;
+    height: 11px;
+}
+.weekly-skeleton-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+}
+.attendance-history-skeleton,
+.team-skeleton-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+}
+.attendance-history-skeleton-row {
+    width: 100%;
+    height: 18px;
+    border-radius: 5px;
+}
+.team-skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+}
+.team-skeleton-avatar,
+.team-skeleton-date-icon {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-radius: 50%;
+}
+.team-skeleton-details {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+.team-skeleton-name {
+    width: 55%;
+    height: 13px;
+}
+.team-skeleton-meta {
+    width: 78%;
+    height: 11px;
+}
+.team-skeleton-type {
+    width: 62px;
+    height: 20px;
+    border-radius: 999px;
+}
+
 </style>
 

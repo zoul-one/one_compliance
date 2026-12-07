@@ -14,7 +14,8 @@
                 </div>
 
                 <div class="status-value">
-                    {{ hasData ? totalProjects : '—' }}
+                    <Skeleton v-if="loading && !hasData" class="manager-card-value-skeleton" />
+                    <template v-else>{{ hasData ? totalProjects : '—' }}</template>
                 </div>
             </div>
 
@@ -30,7 +31,8 @@
                 </div>
 
                 <div class="status-value">
-                    {{ hasData ? assignedProjectsCount : '—' }}
+                    <Skeleton v-if="loading && !hasData" class="manager-card-value-skeleton" />
+                    <template v-else>{{ hasData ? assignedProjectsCount : '—' }}</template>
                 </div>
 
                 <!-- PROJECT PROGRESS POPUP -->
@@ -77,8 +79,14 @@
                         </div>
                     </div>
 
-                    <div v-if="loading && !hasData" class="popup-message">
-                        Loading projects...
+                    <div v-if="loading && !hasData" class="manager-project-skeleton-list">
+                        <div v-for="row in 4" :key="row" class="manager-project-skeleton-row">
+                            <div class="manager-project-skeleton-heading">
+                                <Skeleton class="manager-project-skeleton-name" />
+                                <Skeleton class="manager-project-skeleton-percent" />
+                            </div>
+                            <Skeleton class="manager-project-skeleton-progress" />
+                        </div>
                     </div>
 
                     <div v-else-if="errorMessage" class="popup-message error-message">
@@ -157,8 +165,13 @@
                     </span>
                 </div>
 
-                <div v-if="salesLoading && !salesData" class="sales-card-loading">
-                    Loading...
+                <div v-if="salesLoading && !salesData" class="manager-sales-card-skeleton">
+                    <Skeleton class="manager-sales-value-skeleton" />
+                    <Skeleton class="manager-sales-caption-skeleton" />
+                    <div class="manager-sales-summary-skeleton">
+                        <Skeleton class="manager-sales-line-skeleton" />
+                        <Skeleton class="manager-sales-line-skeleton short" />
+                    </div>
                 </div>
 
                 <div v-else-if="salesError" class="sales-card-loading error-text">
@@ -210,8 +223,10 @@
                     <span class="sales-open-icon"><Icon name="lucide-arrow-up-right" /></span>
                 </div>
 
-                <div v-if="performanceLoading && !performanceData" class="sales-card-loading">
-                    Loading...
+                <div v-if="performanceLoading && !performanceData" class="manager-performance-card-skeleton">
+                    <Skeleton class="manager-performance-value-skeleton" />
+                    <Skeleton class="manager-performance-caption-skeleton" />
+                    <Skeleton class="manager-performance-line-skeleton" />
                 </div>
                 <div v-else-if="performanceError" class="sales-card-loading error-text">
                     Unable to load performance
@@ -333,9 +348,19 @@
                     </div>
 
                     <!-- LOADING -->
-                    <div v-if="salesLoading && !salesData" class="modal-state">
-                        <Icon name="lucide-loader-circle" />
-                        <span>Loading sales information...</span>
+                    <div v-if="salesLoading && !salesData" class="manager-sales-modal-skeleton">
+                        <div class="manager-sales-modal-kpis">
+                            <div v-for="item in 4" :key="item" class="manager-sales-modal-kpi">
+                                <Skeleton class="manager-sales-modal-label" />
+                                <Skeleton class="manager-sales-modal-value" />
+                            </div>
+                        </div>
+                        <Skeleton class="manager-sales-modal-section-title" />
+                        <div v-for="row in 5" :key="row" class="manager-sales-modal-row">
+                            <Skeleton class="manager-sales-modal-cell wide" />
+                            <Skeleton class="manager-sales-modal-cell" />
+                            <Skeleton class="manager-sales-modal-cell" />
+                        </div>
                     </div>
 
                     <!-- ERROR -->
@@ -719,8 +744,23 @@
                     {{ performanceError }}
                     <button type="button" class="retry-button" @click="reloadPerformance">Retry</button>
                 </div>
-                <div v-else-if="performanceLoading && !performanceData" class="performance-empty">
-                    Loading performance metrics...
+                <div v-else-if="performanceLoading && !performanceData" class="manager-performance-modal-skeleton">
+                    <div class="manager-performance-kpi-skeleton-grid">
+                        <div v-for="item in 8" :key="item" class="manager-performance-kpi-skeleton">
+                            <Skeleton class="manager-performance-kpi-label" />
+                            <Skeleton class="manager-performance-kpi-value" />
+                            <Skeleton class="manager-performance-kpi-caption" />
+                        </div>
+                    </div>
+                    <div class="manager-performance-table-skeleton">
+                        <Skeleton class="manager-performance-table-heading" />
+                        <div v-for="row in 5" :key="row" class="manager-performance-table-row">
+                            <Skeleton class="manager-performance-table-cell wide" />
+                            <Skeleton class="manager-performance-table-cell" />
+                            <Skeleton class="manager-performance-table-cell" />
+                            <Skeleton class="manager-performance-table-cell" />
+                        </div>
+                    </div>
                 </div>
                 <template v-else-if="performanceData">
                     <div class="performance-kpi-grid">
@@ -834,7 +874,7 @@ import {
 } from '../../utils/projectFilters'
 
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
-import { Button, DatePicker, Icon, Select, TabButtons, createResource } from 'frappe-ui'
+import { Button, DatePicker, Icon, Select, Skeleton, TabButtons, createResource } from 'frappe-ui'
 
 
 // ============================================================
@@ -2725,5 +2765,200 @@ function formatMonth(value) {
         gap: 4px;
     }
 }
+
+/* ============================================================
+   MANAGER DASHBOARD LOADING SKELETONS
+============================================================ */
+.manager-card-value-skeleton {
+    display: inline-block;
+    width: 58px;
+    height: 30px;
+    border-radius: 5px;
+}
+
+.manager-project-skeleton-list {
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+    padding: 16px 18px;
+}
+.manager-project-skeleton-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.manager-project-skeleton-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.manager-project-skeleton-name {
+    width: 55%;
+    height: 13px;
+}
+.manager-project-skeleton-percent {
+    width: 34px;
+    height: 12px;
+}
+.manager-project-skeleton-progress {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+}
+
+.manager-sales-card-skeleton,
+.manager-performance-card-skeleton {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding-top: 10px;
+}
+.manager-sales-value-skeleton {
+    width: 125px;
+    height: 27px;
+}
+.manager-sales-caption-skeleton {
+    width: 72px;
+    height: 12px;
+}
+.manager-sales-summary-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    margin-top: 3px;
+}
+.manager-sales-line-skeleton {
+    width: 88%;
+    height: 11px;
+}
+.manager-sales-line-skeleton.short {
+    width: 68%;
+}
+.manager-performance-value-skeleton {
+    width: 52px;
+    height: 27px;
+}
+.manager-performance-caption-skeleton {
+    width: 105px;
+    height: 12px;
+}
+.manager-performance-line-skeleton {
+    width: 78%;
+    height: 11px;
+}
+
+.manager-sales-modal-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 20px;
+}
+.manager-sales-modal-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+.manager-sales-modal-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+}
+.manager-sales-modal-label {
+    width: 65%;
+    height: 11px;
+}
+.manager-sales-modal-value {
+    width: 82%;
+    height: 22px;
+}
+.manager-sales-modal-section-title {
+    width: 155px;
+    height: 17px;
+}
+.manager-sales-modal-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 14px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+.manager-sales-modal-cell {
+    width: 75%;
+    height: 13px;
+}
+.manager-sales-modal-cell.wide {
+    width: 90%;
+}
+
+.manager-performance-modal-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 18px 0;
+}
+.manager-performance-kpi-skeleton-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+.manager-performance-kpi-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 15px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+}
+.manager-performance-kpi-label {
+    width: 72%;
+    height: 12px;
+}
+.manager-performance-kpi-value {
+    width: 48px;
+    height: 23px;
+}
+.manager-performance-kpi-caption {
+    width: 86%;
+    height: 10px;
+}
+.manager-performance-table-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.manager-performance-table-heading {
+    width: 175px;
+    height: 17px;
+    margin-bottom: 4px;
+}
+.manager-performance-table-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+    gap: 14px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+.manager-performance-table-cell {
+    width: 78%;
+    height: 13px;
+}
+.manager-performance-table-cell.wide {
+    width: 90%;
+}
+
+@media (max-width: 640px) {
+    .manager-sales-modal-kpis,
+    .manager-performance-kpi-skeleton-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 </style>
 

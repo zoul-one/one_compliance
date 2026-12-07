@@ -49,7 +49,26 @@
                     <span>CUSTOMER</span>
                     <span>ASSIGNED TO</span>
                 </div>
-                <div
+                <template v-if="workspaceResource.loading">
+                    <div class="workspace-project-skeleton-list">
+                        <div v-for="row in 5" :key="row" class="project-item workspace-project-skeleton-row">
+                            <div class="project-name-cell">
+                                <div class="project-item-content workspace-skeleton-content">
+                                    <Skeleton class="workspace-project-name-skeleton" />
+                                    <Skeleton class="workspace-project-meta-skeleton" />
+                                </div>
+                            </div>
+                            <div class="project-customer">
+                                <Skeleton class="workspace-project-customer-skeleton" />
+                            </div>
+                            <div class="project-assignee">
+                                <Skeleton class="workspace-project-assignee-skeleton" />
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <template v-else>
+                    <div
                     v-for="project in filteredProjects"
                     :key="project.id"
                     class="project-item"
@@ -110,10 +129,8 @@
                         </div>
                     </div>
                 </div>
-                <div v-if="workspaceResource.loading" class="empty-state">
-                    {{ activeProjectTab === 'team' ? 'Loading team projects...' : 'Loading your projects...' }}
-                </div>
-                <div v-else-if="workspaceResource.error" class="empty-state">
+                </template>
+                <div v-if="workspaceResource.error" class="empty-state">
                     Unable to load projects. Please refresh the page and try again.
                 </div>
                 <div v-else-if="activeProjectTab === 'team' && !filteredProjects.length" class="empty-state">
@@ -162,7 +179,24 @@
                 </div>
             </div>
             <div class="task-list">
-                <template v-if="selectedProject">
+                <div v-if="workspaceResource.loading" class="workspace-task-skeleton-list">
+                    <div v-for="row in 5" :key="row" class="task-item workspace-task-skeleton-row">
+                        <div class="task-item-content workspace-skeleton-content">
+                            <Skeleton class="workspace-task-name-skeleton" />
+                            <Skeleton class="workspace-task-id-skeleton" />
+                        </div>
+                        <div class="task-end-date">
+                            <Skeleton class="workspace-task-date-skeleton" />
+                        </div>
+                        <div class="task-status">
+                            <Skeleton class="workspace-task-status-skeleton" />
+                        </div>
+                        <div class="task-quick-actions workspace-task-actions-skeleton">
+                            <Skeleton v-for="action in 3" :key="action" class="workspace-task-action-skeleton" />
+                        </div>
+                    </div>
+                </div>
+                <template v-else-if="selectedProject">
                     <div class="task-table-header">
                         <span>Name</span>
                         <span>Deadline</span>
@@ -259,9 +293,6 @@
                         No tasks found for this filter.
                     </div>
                 </template>
-                <div v-else-if="workspaceResource.loading" class="empty-state">
-                    Loading project tasks...
-                </div>
                 <div v-else-if="activeProjectTab === 'team' && !displayedProjects.length" class="empty-state">
                     No active team projects are assigned to you as Supervisor.
                 </div>
@@ -450,7 +481,7 @@
 </template>
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Badge, Button, Icon, HoverCard, TabButtons, createResource } from 'frappe-ui'
+import { Badge, Button, Icon, HoverCard, TabButtons, createResource, Skeleton } from 'frappe-ui'
 import { matchesProjectFilter } from '../../utils/projectFilters'
 // --------------------------------------------------
 // FETCH PROJECT WORKSPACE DATA
@@ -2346,6 +2377,71 @@ button.modal-list-item:hover {
     .project-item.selected {
         padding-left: 6px;
     }
+}
+
+
+/* ==================================================
+   PROJECT WORKSPACE SKELETONS
+================================================== */
+.workspace-project-skeleton-list,
+.workspace-task-skeleton-list {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+.workspace-project-skeleton-row,
+.workspace-task-skeleton-row {
+    cursor: default;
+    pointer-events: none;
+}
+.workspace-skeleton-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+}
+.workspace-project-name-skeleton {
+    width: min(150px, 85%);
+    height: 13px;
+}
+.workspace-project-meta-skeleton {
+    width: 105px;
+    height: 10px;
+}
+.workspace-project-customer-skeleton {
+    width: 78%;
+    height: 12px;
+}
+.workspace-project-assignee-skeleton {
+    width: 72%;
+    height: 12px;
+}
+.workspace-task-name-skeleton {
+    width: min(175px, 90%);
+    height: 13px;
+}
+.workspace-task-id-skeleton {
+    width: 75px;
+    height: 10px;
+}
+.workspace-task-date-skeleton {
+    width: 75px;
+    height: 12px;
+}
+.workspace-task-status-skeleton {
+    width: 66px;
+    height: 20px;
+    border-radius: 999px;
+}
+.workspace-task-actions-skeleton {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.workspace-task-action-skeleton {
+    width: 25px;
+    height: 25px;
+    border-radius: 5px;
 }
 
 </style>

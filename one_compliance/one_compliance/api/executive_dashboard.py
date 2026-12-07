@@ -2013,7 +2013,7 @@ def get_my_todos():
             "creation",
         ],
         order_by="date asc, creation desc",
-        limit_page_length=100,
+        limit_page_length=500,
     )
     return todos
 def get_my_todo_document(todo_name):
