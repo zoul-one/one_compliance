@@ -322,7 +322,7 @@
                         <h3>{{ activeProjectTab === 'team' ? 'All Team Projects' : 'All Assigned Projects' }}</h3>
                         <p>{{ activeProjectTab === 'team' ? 'Active projects where you are assigned as Supervisor' : 'Projects assigned to you' }}</p>
                     </div>
-                    <button class="modal-close" @click="showAllProjects = false">
+                    <button type="button" class="modal-close" aria-label="Close dialog" @click="showAllProjects = false">
                         <Icon name="lucide-x" />
                     </button>
                 </div>
@@ -390,7 +390,7 @@
                         <h3>All Project Tasks</h3>
                         <p>{{ selectedProject?.name }}</p>
                     </div>
-                    <button class="modal-close" @click="showAllTasks = false">
+                    <button type="button" class="modal-close" aria-label="Close dialog" @click="showAllTasks = false">
                         <Icon name="lucide-x" />
                     </button>
                 </div>
@@ -2111,7 +2111,7 @@ function projectStatusTheme(status) {
     box-sizing: border-box;
     padding: 20px;
 
-    background: rgba(15, 23, 42, 0.58);
+    background: rgba(0, 0, 0, 0.5);
 
     /* Blur the dashboard behind the popup */
     backdrop-filter: blur(5px);
@@ -2139,7 +2139,7 @@ function projectStatusTheme(status) {
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    padding: 18px 20px;
+    padding: 18px 18px;
     background: #ffffff;
     border-bottom: 1px solid #e5e7eb;
     flex-shrink: 0;
@@ -2160,6 +2160,7 @@ function projectStatusTheme(status) {
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 0;
     border: 0;
     border-radius: 6px;
     background-color: #f3f4f6;

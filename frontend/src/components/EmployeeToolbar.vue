@@ -12,27 +12,46 @@
                     </div>
 
                     <div class="employee-profile-actions">
-                        <Button
-                            variant="ghost"
-                            theme="gray"
-                            class="profile-icon-button"
-                            title="Notifications"
-                            aria-label="Notifications"
-                            @click="emit('open-notifications')"
-                        >
-                            <Icon name="lucide-bell" />
-                        </Button>
+                        <!-- Wrapper holds the badge, so Button styles can't clip it -->
+                        <span class="profile-icon-wrap">
+                            <Button
+                                variant="ghost"
+                                theme="gray"
+                                class="profile-icon-button"
+                                title="Notifications"
+                                :aria-label="`Notifications, ${notificationCount} unread`"
+                                @click="emit('open-notifications')"
+                            >
+                                <Icon name="lucide-bell" />
+                            </Button>
+                            <span
+                                class="profile-count-badge"
+                                :class="{ 'is-hidden': !notificationCount }"
+                                aria-hidden="true"
+                            >
+                                {{ formatCount(notificationCount) }}
+                            </span>
+                        </span>
 
-                        <Button
-                            variant="ghost"
-                            theme="gray"
-                            class="profile-icon-button"
-                            title="My To-Do"
-                            aria-label="My To-Do"
-                            @click="emit('open-todo')"
-                        >
-                            <Icon name="lucide-clipboard-check" />
-                        </Button>
+                        <span class="profile-icon-wrap">
+                            <Button
+                                variant="ghost"
+                                theme="gray"
+                                class="profile-icon-button"
+                                title="My To-Do"
+                                :aria-label="`My To-Do, ${todoCount} pending`"
+                                @click="emit('open-todo')"
+                            >
+                                <Icon name="lucide-clipboard-check" />
+                            </Button>
+                            <span
+                                class="profile-count-badge"
+                                :class="{ 'is-hidden': !todoCount }"
+                                aria-hidden="true"
+                            >
+                                {{ formatCount(todoCount) }}
+                            </span>
+                        </span>
                     </div>
                 </div>
                 <div class="employee-profile">
@@ -866,6 +885,15 @@ async function loadTeamUpdates() {
         teamUpdatesLoading.value = false
     }
 }
+const props = defineProps({
+    notificationCount: { type: Number, default: 0 },
+    todoCount: { type: Number, default: 0 },
+})
+
+// Big numbers show as 99+
+function formatCount(count) {
+    return count > 99 ? '99+' : count
+}
 // --------------------------------------------------
 // CLOSE HR AND TEAM MENUS ON OUTSIDE CLICK
 // --------------------------------------------------
@@ -1049,7 +1077,7 @@ function showAttendanceMessage(message, type) {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 2px;
+    gap: 11px;
     margin-left: auto;
     flex: 0 0 auto;
 }
@@ -1058,25 +1086,66 @@ function showAttendanceMessage(message, type) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
+    width: 29px;          /* same box as .section-icon */
+    height: 29px;
+    min-width: 29px;
+    min-height: 29px;
     padding: 0;
-    border-radius: 7px;
+    border-radius: 4px;   /* same corner as .section-icon */
     color: #475569;
     cursor: pointer;
 }
 
 .profile-icon-button:hover {
     background: #eff6ff;
-    color: #1d4ed8;
+    color: #334155;
 }
 
-.profile-icon-button :deep(svg) {
-    width: 25px !important;
-    height: 25px !important;
-    stroke-width: 2;
+.profile-icon-button :deep([class*="lucide-"]) {
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 18px !important;
+    font-size: 18px !important; 
+    flex-shrink: 0;
+}
+
+/* Fixed box: same size as the button, badge can never change it */
+.profile-icon-wrap {
+    position: relative;
+    display: block;
+    flex: 0 0 29px;
+    width: 29px;
+    height: 29px;
+    line-height: 0;
+}
+
+/* Badge floats on the top-right corner, outside the layout */
+.profile-count-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    transform: translate(50%, -50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    border: 2px solid #ffffff;
+    background: #16a34a;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+/* Zero count: hidden, but still the same structure */
+.profile-count-badge.is-hidden {
+    visibility: hidden;
 }
 /* Actual SVG styling */
 .section-icon :deep(svg) {
@@ -1737,10 +1806,11 @@ background 0.15s ease,
     align-items: center;
     justify-content: center;
     padding: 20px;
-    background: rgba(15, 23, 42, 0.55);
+    background: rgba(0, 0, 0, 0.5);
     backdrop-filter: blur(3px);
 }
 .chart-modal {
+    position: relative;
     box-sizing: border-box;
     width: 100%;
     max-width: 780px;
@@ -1770,21 +1840,25 @@ background 0.15s ease,
     font-size: 12px;
 }
 .chart-close-button {
-    display: inline-flex;
+    position: absolute;
+    top: 17px;
+    right: 17px;
+    z-index: 1;
+    display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
     padding: 0;
-    color: #64748b;
-    background: #f1f5f9;
     border: 0;
-    border-radius: 8px;
+    border-radius: 6px;
+    background-color: #f3f4f6;
+    color: #374151;
     cursor: pointer;
-    transition: background 0.15s ease;
+    flex-shrink: 0;
 }
 .chart-close-button:hover {
-    background: #e2e8f0;
+    background-color: #e5e7eb;
 }
 .chart-close-button :deep(svg) {
     width: 16px;
