@@ -60,10 +60,12 @@ frappe.ui.form.on('Compliance Sub Category', {
 				frm.refresh_field('rate'); 
 			}
 	},
+
 	validate: function(frm) {
-		if (frm.doc.day) {
-			set_validation_for_day(frm)
-		}
+    if (frm.doc.day) {
+        set_validation_for_day(frm);
+    }
+
 	},
 	day: function(frm){
 		set_validation_for_day(frm)
