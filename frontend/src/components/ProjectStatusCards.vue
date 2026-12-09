@@ -1,21 +1,6 @@
 <template>
     <div class="project-status-cards">
         <div class="project-status-grid">
-            <!-- TOTAL PROJECTS -->
-            <div class="status-card" data-tour="status-cards">
-                <div class="status-card-header">
-                    <div class="status-heading">
-                        <span class="status-icon">
-                            <Icon name="lucide-folder-kanban" />
-                        </span>
-                        <span class="status-label">Total Projects</span>
-                    </div>
-                </div>
-                <div class="status-value">
-                    <Skeleton v-if="loading && !hasData" class="status-value-skeleton" />
-                    <template v-else>{{ hasData ? totalProjects : '—' }}</template>
-                </div>
-            </div>
             <!-- ASSIGNED PROJECTS -->
             <div class="status-card assigned-card" data-tour="assigned-projects">
                 <div class="status-card-header">
@@ -336,11 +321,6 @@
                 </div>
                 <template v-else-if="performanceData">
                     <div class="performance-kpi-grid">
-                        <article class="performance-kpi">
-                            <span>Employee</span>
-                            <strong>{{ performanceData.summary?.employees ?? performanceData.employees?.length ?? 0 }}</strong>
-                            <small>Your linked employee record</small>
-                        </article>
                         <article class="performance-kpi">
                             <span>Late check-ins</span>
                             <strong>{{ performanceData.summary?.late_checkins ?? 0 }}</strong>
@@ -1005,7 +985,7 @@ onBeforeUnmount(() => {
     height: auto !important;
     max-width: none !important;
     background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(4px);
+    backdrop-filter: blur(3px);
 }
 .performance-modal {
     position: relative;

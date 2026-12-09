@@ -156,7 +156,7 @@ function handleCountsChange({ unread, pending }) {
     padding: 24px;
     box-sizing: border-box;
     background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(4px);
+    backdrop-filter: blur(3px);
 }
 
 .activity-popup {
