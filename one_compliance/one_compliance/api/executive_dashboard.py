@@ -10,6 +10,7 @@ from hrms.hr.doctype.employee_checkin.employee_checkin import (
     calculate_working_hours,
     add_log_based_on_employee_field,
 )
+from frappe import _ 
 # ============================================================
 # EMPLOYEE HELPERS
 # ============================================================
@@ -2256,3 +2257,53 @@ def get_team_updates():
         "team_leaves": team_leaves,
         "important_dates": important_dates,
     }
+
+# ============================================================
+# PROJECT BILLING INSTRUCTION (Employee Dashboard)
+
+# ============================================================
+
+BILLING_INSTRUCTION_FIELD = "custom_billing_instruction"
+
+
+def _check_billing_instruction_access(project: str) -> None:
+    if not frappe.db.exists("Project", project):
+        frappe.throw(_("Project {0} not found").format(project), frappe.DoesNotExistError)
+
+    if frappe.has_permission("Project", "write", project):
+        return
+
+    user = frappe.session.user
+    assigned = user in frappe.parse_json(
+        frappe.db.get_value("Project", project, "_assign") or "[]"
+    )
+
+    supervisor = False
+    if frappe.get_meta("Project").has_field("project_supervisor"):
+        supervisor = frappe.db.get_value("Project", project, "project_supervisor") == user
+
+    if not (assigned or supervisor):
+        frappe.throw(
+            _("You are not allowed to change the billing instruction of this project."),
+            frappe.PermissionError,
+        )
+
+
+@frappe.whitelist()
+def get_billing_instruction(project: str) -> str:
+    _check_billing_instruction_access(project)
+    return frappe.db.get_value("Project", project, BILLING_INSTRUCTION_FIELD) or ""
+
+
+@frappe.whitelist(methods=["POST"])
+def set_billing_instruction(project: str, instruction: str | None = None) -> str:
+    _check_billing_instruction_access(project)
+
+    doc = frappe.get_doc("Project", project)
+    doc.set(BILLING_INSTRUCTION_FIELD, (instruction or "").strip())
+
+    # Access checked above; full save keeps validations + version history
+    doc.flags.ignore_permissions = True
+    doc.save()
+
+    return doc.get(BILLING_INSTRUCTION_FIELD) or ""

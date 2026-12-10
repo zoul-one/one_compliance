@@ -40,27 +40,24 @@
                     <span>CUSTOMER</span>
                     <span>ASSIGNED TO</span>
                 </div>
-                <template v-if="workspaceResource.loading">
-                    <div
-                        v-for="row in 5"
-                        :key="`project-skeleton-${row}`"
-                        class="project-item project-skeleton-row"
-                        aria-hidden="true"
-                    >
-                        <div class="project-item-content skeleton-stack">
-                            <Skeleton class="h-3 w-3/4 rounded" />
-                            <Skeleton class="h-2.5 w-1/2 rounded" />
+                <div v-if="workspaceResource.loading" class="workspace-project-skeleton-list" aria-label="Loading projects">
+                    <div v-for="row in 5" :key="`project-skeleton-${row}`" class="project-item workspace-project-skeleton-row">
+                        <div class="project-name-cell">
+                            <div class="project-item-content workspace-skeleton-content">
+                                <Skeleton class="workspace-project-name-skeleton" />
+                                <Skeleton class="workspace-project-meta-skeleton" />
+                            </div>
                         </div>
                         <div class="project-customer">
-                            <Skeleton class="h-3 w-4/5 rounded" />
+                            <Skeleton class="workspace-project-customer-skeleton" />
                         </div>
                         <div class="project-assignee">
-                            <Skeleton class="h-7 w-full rounded" />
+                            <Skeleton class="workspace-project-assignee-skeleton" />
                         </div>
                     </div>
-                </template>
-                <template v-else>
-                    <div
+                </div>
+                <div
+                    v-else
                     v-for="project in filteredProjects"
                     :key="project.id"
                     class="project-item"
@@ -74,9 +71,29 @@
                     <div class="project-name-cell">
                         <div class="project-item-content">
                             <span class="project-name">{{ project.name }}</span>
-                            <span class="project-meta">
-                                {{ project.id }} · {{ formatEndDate(project.deadline) }}
-                            </span>
+                            <div class="project-meta-row">
+                                <span class="project-meta">
+                                    {{ project.id }} · {{ formatEndDate(project.deadline) }}
+                                </span>
+                                <button
+                                    type="button"
+                                    class="project-comment-button"
+                                    title="Comment on Project"
+                                    :aria-label="`Comment on project ${project.name}`"
+                                    @click.stop="openDocumentComment('Project', project.id, project.name)"
+                                >
+                                    <Icon name="lucide-message-circle" />
+                                </button>
+                                <button
+                                    type="button"
+                                    class="project-comment-button"
+                                    title="Billing Instruction"
+                                    :aria-label="`Billing instruction for project ${project.name}`"
+                                    @click.stop="openBillingInstruction(project)"
+                                >
+                                    <Icon name="lucide-receipt-text" />
+                                </button>
+                            </div>
                         </div>
                     </div>
                     <div class="project-customer">
@@ -124,10 +141,9 @@
                 <div v-if="!workspaceResource.loading && workspaceResource.error" class="empty-state">
                     Unable to load projects. Please refresh the page and try again.
                 </div>
-                <div v-else-if="!filteredProjects.length" class="empty-state">
+                <div v-else-if="!workspaceResource.loading && !filteredProjects.length" class="empty-state">
                     No projects are currently assigned to you.
                 </div>
-                </template>
             </div>
             <div class="panel-footer">
                 <Button
@@ -168,36 +184,23 @@
                 </div>
             </div>
             <div class="task-list">
-                <template v-if="workspaceResource.loading">
-                    <div class="task-table-header">
-                        <span>Name</span>
-                        <span>Deadline</span>
-                        <span>Status</span>
-                        <span>Quick Actions</span>
-                    </div>
-                    <div
-                        v-for="row in 5"
-                        :key="`task-skeleton-${row}`"
-                        class="task-item task-skeleton-row"
-                        aria-hidden="true"
-                    >
-                        <div class="task-item-content skeleton-stack">
-                            <Skeleton class="h-3 w-4/5 rounded" />
-                            <Skeleton class="h-2.5 w-1/3 rounded" />
+                <div v-if="workspaceResource.loading" class="workspace-task-skeleton-list" aria-label="Loading project tasks">
+                    <div v-for="row in 5" :key="`task-skeleton-${row}`" class="task-item workspace-task-skeleton-row">
+                        <div class="task-item-content workspace-skeleton-content">
+                            <Skeleton class="workspace-task-name-skeleton" />
+                            <Skeleton class="workspace-task-id-skeleton" />
                         </div>
                         <div class="task-end-date">
-                            <Skeleton class="h-3 w-3/4 rounded" />
+                            <Skeleton class="workspace-task-date-skeleton" />
                         </div>
                         <div class="task-status">
-                            <Skeleton class="h-5 w-16 rounded-full" />
+                            <Skeleton class="workspace-task-status-skeleton" />
                         </div>
-                        <div class="task-quick-actions skeleton-actions">
-                            <Skeleton class="h-6 w-6 rounded" />
-                            <Skeleton class="h-6 w-6 rounded" />
-                            <Skeleton class="h-6 w-6 rounded" />
+                        <div class="task-quick-actions workspace-task-actions-skeleton">
+                            <Skeleton v-for="action in 4" :key="action" class="workspace-task-action-skeleton" />
                         </div>
                     </div>
-                </template>
+                </div>
                 <template v-else-if="selectedProject">
                     <div class="task-table-header">
                         <span>Name</span>
@@ -288,6 +291,18 @@
                                 @click="openPaymentDialog(task)"
                             >
                                 <Icon name="lucide-wallet" />
+                            </button>
+                            <button
+                                type="button"
+                                class="task-action-button task-comment-button"
+                                title="Comment on Task"
+                                :aria-label="`Comment on task ${task.description}`"
+                                @click="openDocumentComment('Task', task.id, task.description, {
+                                    project: task.project,
+                                    projectName: task.projectName,
+                                })"
+                            >
+                                <Icon name="lucide-message-circle" />
                             </button>
                         </div>
                     </div>
@@ -482,6 +497,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Badge, Button, Icon, HoverCard, Skeleton, createResource } from 'frappe-ui'
 import { matchesProjectFilter } from '../utils/projectFilters'
+import { openDocumentCommentsPopup } from '../utils/documentCommentsPopup'
 // --------------------------------------------------
 // FETCH PROJECT WORKSPACE DATA
 // --------------------------------------------------
@@ -770,6 +786,97 @@ async function openTimeEntry(task) {
             indicator: 'red',
         })
     }
+}
+// --------------------------------------------------
+// PROJECT / TASK COMMENTS: native form footer in a popup
+// --------------------------------------------------
+function openDocumentComment(doctype, name, subject = '', context = {}) {
+    if (!['Project', 'Task'].includes(doctype) || !name) return
+    openDocumentCommentsPopup(doctype, name, subject, context)
+}
+
+// --------------------------------------------------
+// PROJECT BILLING INSTRUCTION (view / add / edit / delete)
+// Saved through a server method: employees may not have
+// Project write permission; the server checks assignment.
+// --------------------------------------------------
+const BILLING_API = 'one_compliance.one_compliance.api.executive_dashboard'
+
+async function openBillingInstruction(project) {
+    const frappe = window.frappe
+    if (!project?.id) return
+
+    let current = ''
+    try {
+        current = await frappe.xcall(`${BILLING_API}.get_billing_instruction`, {
+            project: project.id,
+        })
+    } catch (error) {
+        console.error('Unable to load billing instruction:', error)
+        return   // xcall already showed the server message
+    }
+
+    const esc = frappe.utils.escape_html
+
+    const dialogOptions = {
+        title: __('Billing Instruction'),
+        fields: [
+            { fieldtype: 'HTML', fieldname: 'project_info' },
+            {
+                fieldtype: 'Long Text',   // same type as the Project field
+                fieldname: 'instruction',
+                label: __('Billing Instruction'),
+                default: current,
+            },
+        ],
+        primary_action_label: __('Save'),
+        primary_action: (values) => {
+            saveInstruction(
+                (values?.instruction || '').trim(),
+                __('Billing instruction saved')
+            )
+        },
+    }
+
+    // Delete only when there is something to delete
+    if (current) {
+        dialogOptions.secondary_action_label = __('Delete')
+        dialogOptions.secondary_action = () => {
+            frappe.confirm(__('Delete the billing instruction for this project?'), () => {
+                saveInstruction('', __('Billing instruction deleted'))
+            })
+        }
+    }
+
+    const dialog = new frappe.ui.Dialog(dialogOptions)
+
+    dialog.fields_dict.project_info.$wrapper.html(`
+        <div class="text-muted small" style="margin-bottom: var(--margin-sm, 8px)">
+            ${esc(__('Project'))}:
+            <strong class="text-color">${esc(project.name)}</strong>
+            (${esc(project.id)})
+        </div>
+    `)
+
+    async function saveInstruction(value, successMessage) {
+        const primaryButton = dialog.get_primary_btn()
+        primaryButton.prop('disabled', true)
+        try {
+            await frappe.xcall(`${BILLING_API}.set_billing_instruction`, {
+                project: project.id,
+                instruction: value,
+            })
+            dialog.hide()
+            frappe.show_alert({ message: successMessage, indicator: 'green' })
+        } catch (error) {
+            console.error('Unable to save billing instruction:', error)
+        } finally {
+            primaryButton.prop('disabled', false)
+        }
+    }
+
+    dialog.show()
+    dialog.fields_dict.instruction?.$input?.trigger('focus')
 }
 // --------------------------------------------------
 // COMPLETE / UPDATE TASK STATUS
@@ -1836,6 +1943,44 @@ function projectStatusTheme(status) {
     color: var(--text-muted);
     flex-shrink: 0;
 }
+/* INLINE PROJECT COMMENT ACTION */
+.project-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+.project-comment-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    flex: 0 0 auto;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #475569;
+    cursor: pointer;
+}
+.project-comment-button :deep(svg) {
+    width: 14px;
+    height: 14px;
+}
+.project-comment-button:hover {
+    color: #2563eb;
+    background: #eff6ff;
+}
+
+.task-comment-button {
+    margin-left: 0;
+}
+/* Extra space between "PROJ-xxxx · date" and the first icon only */
+.project-meta + .project-comment-button {
+    margin-left: 8px;
+}
+
 /* TASK FILTERS IN HEADER */
 .task-panel-header {
     gap: 10px;
@@ -1938,21 +2083,6 @@ function projectStatusTheme(status) {
     justify-content: center;
     min-width: 0;
 }
-.skeleton-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-}
-
-.project-skeleton-row,
-.task-skeleton-row {
-    pointer-events: none;
-}
-
-.skeleton-actions {
-    gap: 7px;
-}
-
 .empty-state {
     padding: 30px 12px;
     text-align: center;
@@ -1963,7 +2093,7 @@ function projectStatusTheme(status) {
 /* TASK TABLE HEADER */
 .task-table-header {
     display: grid;
-    grid-template-columns: minmax(0, 1.8fr) minmax(100px, 0.8fr) minmax(100px, 0.8fr) minmax(150px, 1fr);
+    grid-template-columns: minmax(0, 2.1fr) minmax(85px, 0.7fr) minmax(85px, 0.7fr) minmax(165px, 190px);
     align-items: center;
     gap: 12px;
     padding: 11px 14px;
@@ -1979,10 +2109,21 @@ function projectStatusTheme(status) {
     top: 0;
     z-index: 2;
 }
+.task-table-header > span:last-child {
+    justify-self: end;
+    padding-right: 34px;
+}
+
+/* Move only Deadline and Status heaadings slightly right */
+.task-table-header > span:nth-child(2),
+.task-table-header > span:nth-child(3) {
+    position: relative;
+    left: 6px;
+}
 /* TASK ROW */
 .task-item {
     display: grid;
-    grid-template-columns: minmax(0, 1.8fr) minmax(100px, 0.8fr) minmax(100px, 0.8fr) minmax(150px, 1fr);
+    grid-template-columns: minmax(0, 2.1fr) minmax(85px, 0.7fr) minmax(85px, 0.7fr) minmax(165px, 190px);
     align-items: center;
     gap: 12px;
     padding: 13px 14px;
@@ -2026,15 +2167,20 @@ function projectStatusTheme(status) {
 .task-quick-actions {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 7px;
+    min-width: 0;
+    width: 100%;
+    white-space: nowrap;
 }
 .task-action-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
+    width: 22px;
+    min-width: 22px;
     height: 30px;
-    flex-shrink: 0;
+    flex: 0 0 22px;
     border: none;
     border-radius: 0;
     background: transparent;
@@ -2061,17 +2207,20 @@ function projectStatusTheme(status) {
 @media (max-width: 650px) {
     .task-table-header,
     .task-item {
-        grid-template-columns: minmax(130px, 1.5fr) minmax(85px, 0.8fr) minmax(85px, 0.8fr) minmax(130px, 1fr);
+        grid-template-columns: minmax(130px, 1.65fr) minmax(85px, 0.8fr) minmax(85px, 0.8fr) minmax(145px, 1fr);
         gap: 8px;
         padding-left: 10px;
         padding-right: 10px;
     }
     .task-quick-actions {
+        justify-content: flex-end;
         gap: 4px;
     }
     .task-action-button {
-        width: 27px;
+        width: 19px;
+        min-width: 19px;
         height: 27px;
+        flex: 0 0 19px;
     }
 }
 /* POPUP BACKDROP */
@@ -2282,6 +2431,17 @@ button.modal-list-item:hover {
     overflow-wrap: anywhere;
 }
 /* RESPONSIVE */
+@media (max-width: 1400px) {
+    .task-table-header,
+    .task-item {
+        /* Give Task Name more room while shifting Deadline and Status right. */
+        grid-template-columns:
+            minmax(110px, 1.55fr)
+            minmax(80px, 0.95fr)
+            minmax(75px, 0.8fr)
+            minmax(165px, 170px);
+    }
+}
 @media (max-width: 1100px) {
     .workspace-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2321,6 +2481,73 @@ button.modal-list-item:hover {
     .project-item.selected {
         padding-left: 6px;
     }
+}
+
+
+/* ==================================================
+   PROJECT WORKSPACE LOADING SKELETONS
+   Keep the existing row layout; no separate skeleton
+   is added for the new comment action.
+================================================== */
+.workspace-project-skeleton-list,
+.workspace-task-skeleton-list {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+.workspace-project-skeleton-row,
+.workspace-task-skeleton-row {
+    cursor: default;
+    pointer-events: none;
+}
+.workspace-skeleton-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+}
+.workspace-project-name-skeleton {
+    width: min(150px, 85%);
+    height: 13px;
+}
+.workspace-project-meta-skeleton {
+    width: 105px;
+    height: 10px;
+}
+.workspace-project-customer-skeleton {
+    width: 78%;
+    height: 12px;
+}
+.workspace-project-assignee-skeleton {
+    width: 72%;
+    height: 12px;
+}
+.workspace-task-name-skeleton {
+    width: min(175px, 90%);
+    height: 13px;
+}
+.workspace-task-id-skeleton {
+    width: 75px;
+    height: 10px;
+}
+.workspace-task-date-skeleton {
+    width: 75px;
+    height: 12px;
+}
+.workspace-task-status-skeleton {
+    width: 66px;
+    height: 20px;
+    border-radius: 999px;
+}
+.workspace-task-actions-skeleton {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.workspace-task-action-skeleton {
+    width: 25px;
+    height: 25px;
+    border-radius: 5px;
 }
 
 </style>

@@ -82,9 +82,29 @@
                     <div class="project-name-cell">
                         <div class="project-item-content">
                             <span class="project-name">{{ project.name }}</span>
-                            <span class="project-meta">
-                                {{ project.id }} · {{ formatEndDate(project.deadline) }}
-                            </span>
+                            <div class="project-meta-row">
+                                <span class="project-meta">
+                                    {{ project.id }} · {{ formatEndDate(project.deadline) }}
+                                </span>
+                                <button
+                                    type="button"
+                                    class="project-comment-button"
+                                    title="Comment on Project"
+                                    :aria-label="`Comment on project ${project.name}`"
+                                    @click.stop="openDocumentComment('Project', project.id, project.name)"
+                                >
+                                    <Icon name="lucide-message-circle" />
+                                </button>
+                                <button
+                                    type="button"
+                                    class="project-comment-button"
+                                    title="Billing Instruction"
+                                    :aria-label="`Billing instruction for project ${project.name}`"
+                                    @click.stop="openBillingInstruction(project)"
+                                >
+                                    <Icon name="lucide-receipt-text" />
+                                </button>
+                            </div>
                         </div>
                     </div>
                     <div class="project-customer">
@@ -192,7 +212,7 @@
                             <Skeleton class="workspace-task-status-skeleton" />
                         </div>
                         <div class="task-quick-actions workspace-task-actions-skeleton">
-                            <Skeleton v-for="action in 3" :key="action" class="workspace-task-action-skeleton" />
+                            <Skeleton v-for="action in 4" :key="action" class="workspace-task-action-skeleton" />
                         </div>
                     </div>
                 </div>
@@ -286,6 +306,17 @@
                                 @click="openPaymentDialog(task)"
                             >
                                 <Icon name="lucide-wallet" />
+                            </button>
+                            <button
+                                type="button"
+                                class="task-action-button task-comment-button"
+                                title="Comment on Task"
+                                :aria-label="`Comment on task ${task.description}`"
+                                @click="openDocumentComment('Task', task.id, task.description , {
+                                project: task.project,
+                                projectName: task.projectName,})"
+                            >
+                                <Icon name="lucide-message-circle" />
                             </button>
                         </div>
                     </div>
@@ -483,6 +514,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Badge, Button, Icon, HoverCard, TabButtons, createResource, Skeleton } from 'frappe-ui'
 import { matchesProjectFilter } from '../../utils/projectFilters'
+import { openDocumentCommentsPopup } from '../../utils/documentCommentsPopup'
 // --------------------------------------------------
 // FETCH PROJECT WORKSPACE DATA
 // --------------------------------------------------
@@ -1539,6 +1571,97 @@ function projectStatusTheme(status) {
     }
     return themes[status] || 'gray'
 }
+
+// --------------------------------------------------
+// PROJECT / TASK COMMENTS: native form footer in a popup
+// --------------------------------------------------
+function openDocumentComment(doctype, name, subject = '', context = {}) {
+    if (!['Project', 'Task'].includes(doctype) || !name) return
+    openDocumentCommentsPopup(doctype, name, subject, context)
+}
+
+// --------------------------------------------------
+// PROJECT BILLING INSTRUCTION (view / add / edit / delete)
+// --------------------------------------------------
+const BILLING_API = 'one_compliance.one_compliance.api.executive_dashboard'
+
+async function openBillingInstruction(project) {
+    const frappe = window.frappe
+    if (!project?.id) return
+
+    let current = ''
+    try {
+        current = await frappe.xcall(`${BILLING_API}.get_billing_instruction`, {
+            project: project.id,
+        })
+    } catch (error) {
+        console.error('Unable to load billing instruction:', error)
+        return   // xcall already showed the server message
+    }
+
+    const esc = frappe.utils.escape_html
+
+    const dialogOptions = {
+        title: __('Billing Instruction'),
+        fields: [
+            { fieldtype: 'HTML', fieldname: 'project_info' },
+            {
+                fieldtype: 'Long Text',   // same type as the Project field
+                fieldname: 'instruction',
+                label: __('Billing Instruction'),
+                default: current,
+            },
+        ],
+        primary_action_label: __('Save'),
+        primary_action: (values) => {
+            saveInstruction(
+                (values?.instruction || '').trim(),
+                __('Billing instruction saved')
+            )
+        },
+    }
+
+    // Delete only when there is something to delete
+    if (current) {
+        dialogOptions.secondary_action_label = __('Delete')
+        dialogOptions.secondary_action = () => {
+            frappe.confirm(__('Delete the billing instruction for this project?'), () => {
+                saveInstruction('', __('Billing instruction deleted'))
+            })
+        }
+    }
+
+    const dialog = new frappe.ui.Dialog(dialogOptions)
+
+    dialog.fields_dict.project_info.$wrapper.html(`
+        <div class="text-muted small" style="margin-bottom: var(--margin-sm, 8px)">
+            ${esc(__('Project'))}:
+            <strong class="text-color">${esc(project.name)}</strong>
+            (${esc(project.id)})
+        </div>
+    `)
+
+    async function saveInstruction(value, successMessage) {
+        const primaryButton = dialog.get_primary_btn()
+        primaryButton.prop('disabled', true)
+        try {
+            await frappe.xcall(`${BILLING_API}.set_billing_instruction`, {
+                project: project.id,
+                instruction: value,
+            })
+            dialog.hide()
+            frappe.show_alert({ message: successMessage, indicator: 'green' })
+        } catch (error) {
+            console.error('Unable to save billing instruction:', error)
+        } finally {
+            primaryButton.prop('disabled', false)
+        }
+    }
+
+    dialog.show()
+    dialog.fields_dict.instruction?.$input?.trigger('focus')
+}
+
 </script>
 <style scoped>
 .workspace-grid {
@@ -1906,6 +2029,54 @@ function projectStatusTheme(status) {
     color: var(--text-muted);
     flex-shrink: 0;
 }
+/* INLINE PROJECT COMMENT ACTION */
+.project-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+.project-comment-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    flex: 0 0 auto;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #475569;
+    cursor: pointer;
+}
+.project-comment-button :deep(svg) {
+    width: 14px;
+    height: 14px;
+}
+.project-comment-button:hover {
+    color: #2563eb;
+    background: #eff6ff;
+}
+.document-comment-reference {
+    margin-bottom: 12px;
+    padding: 9px 11px;
+    border-radius: 6px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.document-comment-reference > span:first-child {
+    font-weight: 600;
+    color: #334155;
+}
+.task-comment-button {
+    margin-left: 0;
+}
+.project-meta + .project-comment-button {
+    margin-left: 8px;
+}
 /* TASK FILTERS IN HEADER */
 .task-panel-header {
     gap: 10px;
@@ -2018,7 +2189,7 @@ function projectStatusTheme(status) {
 /* TASK TABLE HEADER */
 .task-table-header {
     display: grid;
-    grid-template-columns: minmax(0, 1.8fr) minmax(100px, 0.8fr) minmax(100px, 0.8fr) minmax(150px, 1fr);
+    grid-template-columns: minmax(0, 1.65fr) minmax(95px, 0.75fr) minmax(95px, 0.75fr) minmax(165px, 190px);
     align-items: center;
     gap: 12px;
     padding: 11px 14px;
@@ -2034,10 +2205,22 @@ function projectStatusTheme(status) {
     top: 0;
     z-index: 2;
 }
+
+/* Move only Deadline and Status headings slightly right */
+.task-table-header > span:nth-child(2),
+.task-table-header > span:nth-child(3) {
+    position: relative;
+    left: 6px;
+}
+
+.task-table-header > span:last-child {
+    justify-self: end;
+    padding-right: 34px;
+}
 /* TASK ROW */
 .task-item {
     display: grid;
-    grid-template-columns: minmax(0, 1.8fr) minmax(100px, 0.8fr) minmax(100px, 0.8fr) minmax(150px, 1fr);
+    grid-template-columns: minmax(0, 1.65fr) minmax(95px, 0.75fr) minmax(95px, 0.75fr) minmax(165px, 190px);
     align-items: center;
     gap: 12px;
     padding: 13px 14px;
@@ -2081,15 +2264,20 @@ function projectStatusTheme(status) {
 .task-quick-actions {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 7px;
+    min-width: 0;
+    width: 100%;
+    white-space: nowrap;
 }
 .task-action-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
+    width: 22px;
+    min-width: 22px;
     height: 30px;
-    flex-shrink: 0;
+    flex: 0 0 22px;
     border: none;
     border-radius: 0;
     background: transparent;
@@ -2113,20 +2301,33 @@ function projectStatusTheme(status) {
     height: 16px;
 }
 /* SMALLER SCREENS */
+@media (max-width: 1400px) {
+    .task-table-header,
+    .task-item {
+        grid-template-columns:
+            minmax(110px, 1.55fr)
+            minmax(80px, 0.95fr)
+            minmax(75px, 0.8fr)
+            minmax(165px, 170px);
+    }
+}
 @media (max-width: 650px) {
     .task-table-header,
     .task-item {
-        grid-template-columns: minmax(130px, 1.5fr) minmax(85px, 0.8fr) minmax(85px, 0.8fr) minmax(130px, 1fr);
+        grid-template-columns: minmax(130px, 1.65fr) minmax(85px, 0.8fr) minmax(85px, 0.8fr) minmax(145px, 1fr);
         gap: 8px;
         padding-left: 10px;
         padding-right: 10px;
     }
     .task-quick-actions {
+        justify-content: flex-end;
         gap: 4px;
     }
     .task-action-button {
-        width: 27px;
+        width: 19px;
+        min-width: 19px;
         height: 27px;
+        flex: 0 0 19px;
     }
 }
 /* POPUP BACKDROP */
@@ -2145,7 +2346,7 @@ function projectStatusTheme(status) {
     background: rgba(0, 0, 0, 0.5);
 
     /* Blur the dashboard behind the popup */
-    backdrop-filter: blur(5px);
+    backdrop-filter: blur(3px);
     overflow-y: auto;
 }
 /* POPUP CONTAINER */

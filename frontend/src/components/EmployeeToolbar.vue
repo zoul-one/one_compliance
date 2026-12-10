@@ -176,7 +176,7 @@
                         class="attendance-button"
                         :loading="isAttendanceSubmitting"
                         :disabled="isAttendanceSubmitting || !isDaySummaryLoaded"
-                        @click="recordAttendance('OUT')"
+                        @click="beginCheckout"
                     >
                         <template #prefix>
                             <Icon
@@ -370,6 +370,20 @@
                             </button>
                             <button
                                 class="hr-dropdown-item"
+                                @click="navigateToHR('/app/compensatory-leave-request')"
+                            >
+                                <Icon name="lucide-calendar-plus" />
+                                <span>Compensatory Leave</span>
+                            </button>
+                            <button
+                                class="hr-dropdown-item"
+                                @click="navigateToHR('/app/expense-claim')"
+                            >
+                                <Icon name="lucide-receipt" />
+                                <span>Expense Claim</span>
+                            </button>
+                            <button
+                                class="hr-dropdown-item"
                                 @click="navigateToHR('/app/salary-slip')"
                             >
                                 <Icon name="lucide-wallet" />
@@ -543,6 +557,115 @@
                 </div>
             </section>
         </div>
+        <!-- CHECKOUT / TIMESHEET CONFIRMATION -->
+        <div
+            v-if="checkoutDialogMode"
+            class="checkout-modal-backdrop"
+            @click.self="closeCheckoutDialog"
+        >
+            <section
+                class="checkout-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="checkout-modal-title"
+            >
+                <div class="checkout-modal-header">
+                    <h3 id="checkout-modal-title">
+                        {{ checkoutDialogMode === 'draft' ? 'Review Today’s Timesheet' : 'Confirm Check Out' }}
+                    </h3>
+                    <button
+                        type="button"
+                        class="checkout-modal-close"
+                        aria-label="Close dialog"
+                        :disabled="isTimesheetSubmitting"
+                        @click="closeCheckoutDialog"
+                    >
+                        <Icon name="lucide-x" />
+                    </button>
+                </div>
+
+                <template v-if="checkoutDialogMode === 'draft'">
+                    <p class="checkout-modal-message">
+                        You have an unsubmitted Timesheet for today. Review it and submit it before checking out.
+                    </p>
+                    <div class="checkout-timesheet-summary">
+                        <div><span>Timesheet</span><strong>{{ checkoutTimesheet?.name }}</strong></div>
+                        <div><span>Period</span><strong>{{ checkoutTimesheet?.start_date }} – {{ checkoutTimesheet?.end_date }}</strong></div>
+                        <div><span>Total hours</span><strong>{{ Number(checkoutTimesheet?.total_hours || 0).toFixed(2) }} hrs</strong></div>
+                    </div>
+                    <div class="checkout-timesheet-entries">
+                        <div class="checkout-timesheet-entry checkout-timesheet-entry-heading">
+                            <span>Activity</span>
+                            <span>Project / Task</span>
+                            <span>Hours</span>
+                        </div>
+                        <div
+                            v-for="(entry, index) in (checkoutTimesheet?.time_logs || [])"
+                            :key="entry.name || index"
+                            class="checkout-timesheet-entry"
+                        >
+                            <span>{{ entry.activity_type || entry.description || '—' }}</span>
+                            <span>{{ [entry.project, entry.task].filter(Boolean).join(' / ') || '—' }}</span>
+                            <span>{{ Number(entry.hours || 0).toFixed(2) }}</span>
+                        </div>
+                        <p v-if="!checkoutTimesheet?.time_logs?.length" class="checkout-timesheet-empty">
+                            No time log entries found in this Timesheet.
+                        </p>
+                    </div>
+                    <div class="checkout-modal-actions">
+                        <Button
+                            variant="outline"
+                            theme="gray"
+                            :disabled="isTimesheetSubmitting"
+                            @click="closeCheckoutDialog"
+                        >Cancel</Button>
+                        <Button
+                            variant="solid"
+                            theme="green"
+                            :loading="isTimesheetSubmitting"
+                            :disabled="isTimesheetSubmitting"
+                            @click="submitTimesheetAndCheckout"
+                        >Submit & Check Out</Button>
+                    </div>
+                </template>
+
+                <template v-else>
+                    <p class="checkout-modal-message">
+                        {{ checkoutDialogMode === 'missing'
+                            ? 'Are you sure? You have not submitted your timesheet for today.'
+                            : 'Your timesheet for today has already been submitted. Are you sure you want to check out?' }}
+                    </p>
+                    <div class="checkout-modal-actions">
+                        <!-- Missing case only: shortcut to create today's timesheet -->
+                        <Button
+                            v-if="checkoutDialogMode === 'missing'"
+                            variant="ghost"
+                            theme="gray"
+                            class="checkout-goto-timesheet"
+                            @click="goToTimesheet"
+                        >
+                            <template #prefix>
+                                <Icon name="lucide-external-link" />
+                            </template>
+                            Go to Timesheet
+                        </Button>
+                        <Button
+                            variant="outline"
+                            theme="gray"
+                            @click="closeCheckoutDialog"
+                        >Cancel</Button>
+                        <Button
+                            variant="solid"
+                            theme="gray"
+                            :loading="isAttendanceSubmitting"
+                            :disabled="isAttendanceSubmitting"
+                            @click="confirmCheckout"
+                        >Yes, Check Out</Button>
+                    </div>
+                </template>
+            </section>
+        </div>
+
         <!-- WEEKLY HOURS POPUP -->
         <div
             v-if="showWeeklyChart"
@@ -636,6 +759,7 @@
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { Avatar, Badge, Button, Icon, Skeleton, createResource } from 'frappe-ui'
+import { openTimesheetPopup } from '../utils/checkoutTimesheet'
 // --------------------------------------------------
 // EMPLOYEE PROFILE + TODAY'S ATTENDANCE
 // Reuses the existing dashboard API.
@@ -660,6 +784,12 @@ const isDaySummaryLoaded = ref(false)
 const attendanceMessage = ref('')
 let attendanceMessageTimeout = null
 const attendanceMessageType = ref('success')
+
+// Checkout is gated by the employee's Timesheet for the current day.
+const checkoutDialogMode = ref('')
+const checkoutTimesheet = ref(null)
+const isTimesheetSubmitting = ref(false)
+
 const daySummaryResource = createResource({
     url: '/api/method/one_compliance.one_compliance.api.executive_dashboard.get_my_day_summary',
     auto: false,
@@ -748,6 +878,152 @@ function getAttendanceErrorMessage(error) {
         'Unable to record attendance. Please try again.'
     )
 }
+function getTodayDateForFrappe() {
+    if (window.frappe?.datetime?.get_today) {
+        return window.frappe.datetime.get_today()
+    }
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+async function getTodayTimesheet() {
+    const today = getTodayDateForFrappe()
+    const timesheets = await fetchFrappeList(
+        'Timesheet',
+        ['name', 'employee', 'start_date', 'end_date', 'docstatus', 'total_hours', 'modified'],
+        {
+            employee: employee.value.id,
+            start_date: ['<=', today],
+            end_date: ['>=', today],
+            docstatus: ['in', [0, 1]],
+        },
+        'modified desc'
+    )
+    return timesheets[0] || null
+}
+
+async function getTimesheetDocument(name) {
+    const params = new URLSearchParams({ doctype: 'Timesheet', name })
+    const response = await fetch(`/api/method/frappe.client.get?${params}`, {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+    })
+    const data = await response.json()
+    if (!response.ok || data.exc || !data.message) {
+        throw new Error(data._server_messages || 'Unable to load your Timesheet.')
+    }
+    return data.message
+}
+
+async function beginCheckout() {
+    if (isAttendanceSubmitting.value || !isDaySummaryLoaded.value) return
+
+    attendanceMessage.value = ''
+    // Block repeat clicks while checking / while the popup is open
+    isAttendanceSubmitting.value = true
+    let proceedAfterSubmit = false
+
+    try {
+        const timesheet = await getTodayTimesheet()
+
+        if (!timesheet) {
+            checkoutTimesheet.value = null
+            checkoutDialogMode.value = 'missing'
+            return
+        }
+
+        const doc = await getTimesheetDocument(timesheet.name)
+        checkoutTimesheet.value = doc
+
+        if (Number(doc.docstatus) === 0) {
+            // Draft: native Timesheet popup. Resolves true only after Submit.
+            checkoutDialogMode.value = null
+            proceedAfterSubmit = await openTimesheetPopup(doc.name)
+        } else if (Number(doc.docstatus) === 1) {
+            checkoutDialogMode.value = 'submitted'
+        } else {
+            // Cancelled Timesheets are not treated as submitted.
+            checkoutDialogMode.value = 'missing'
+        }
+    } catch (error) {
+        console.error('Unable to verify today’s Timesheet:', error)
+        showAttendanceMessage(
+            getAttendanceErrorMessage(error) || 'Unable to verify your Timesheet. Please try again.',
+            'error'
+        )
+    } finally {
+        // Reset first: recordAttendance() exits early while this is true
+        isAttendanceSubmitting.value = false
+    }
+
+    // Draft submitted in the popup: check out now.
+    // Closed / cancelled: nothing happens.
+    if (proceedAfterSubmit) {
+        await recordAttendance('OUT')
+    }
+}
+
+function closeCheckoutDialog() {
+    if (isTimesheetSubmitting.value || isAttendanceSubmitting.value) return
+    checkoutDialogMode.value = ''
+    checkoutTimesheet.value = null
+}
+
+// Open a new Timesheet for this employee (Desk route, no full page reload)
+function goToTimesheet() {
+    checkoutDialogMode.value = ''
+    checkoutTimesheet.value = null
+    if (window.frappe?.new_doc) {
+        window.frappe.new_doc('Timesheet', { employee: employee.value.id })
+    } else {
+        window.location.href = '/app/timesheet/new'
+    }
+}
+
+async function confirmCheckout() {
+    if (isAttendanceSubmitting.value) return
+    checkoutDialogMode.value = ''
+    await recordAttendance('OUT')
+}
+
+async function submitTimesheetAndCheckout() {
+    if (isTimesheetSubmitting.value || !checkoutTimesheet.value) return
+
+    isTimesheetSubmitting.value = true
+    try {
+        const response = await fetch('/api/method/frappe.client.submit', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'X-Frappe-CSRF-Token': window.frappe.csrf_token,
+                Accept: 'application/json',
+            },
+            body: new URLSearchParams({
+                doc: JSON.stringify(checkoutTimesheet.value),
+            }).toString(),
+        })
+        const data = await response.json()
+        if (!response.ok || data.exc || !data.message) {
+            const error = new Error(data.exception || 'Unable to submit your Timesheet.')
+            error.data = data
+            throw error
+        }
+
+        checkoutDialogMode.value = ''
+        checkoutTimesheet.value = null
+        await recordAttendance('OUT')
+    } catch (error) {
+        console.error('Timesheet submission failed:', error)
+        showAttendanceMessage(
+            getAttendanceErrorMessage(error) || 'Unable to submit your Timesheet. Check out was not recorded.',
+            'error'
+        )
+    } finally {
+        isTimesheetSubmitting.value = false
+    }
+}
+
 async function recordAttendance(logType) {
     if (isAttendanceSubmitting.value || !isDaySummaryLoaded.value) {
         return
@@ -2099,6 +2375,176 @@ background 0.15s ease,
 .chart-target-note {
     margin-left: auto;
 }
+/* =========================================================
+   CHECKOUT / TIMESHEET CONFIRMATION
+========================================================= */
+.checkout-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    box-sizing: border-box;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(1px);
+}
+.checkout-modal {
+    position: relative;
+    width: min(620px, 100%);
+    max-height: min(82vh, 760px);
+    overflow: auto;
+    padding: 22px;
+    box-sizing: border-box;
+    background: #ffffff;
+    border: 1px solid #e5eaf0;
+    border-radius: 12px;
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.22);
+}
+.checkout-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-right: 40px;
+}
+.checkout-modal-header h3 {
+    margin: 0;
+    color: #172033;
+    font-size: 19px;
+    font-weight: 475;
+}
+.checkout-modal-close {
+    position: absolute;
+    top: 17px;
+    right: 17px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background-color: #f3f4f6;
+    color: #374151;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.checkout-modal-close:hover {
+    background-color: #e5e7eb;
+}
+
+.checkout-modal-close :deep(svg) {
+    width: 16px;
+    height: 16px;
+}
+.checkout-modal-close:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+.checkout-modal-message {
+    margin: 18px 0;
+    color: #475569;
+    font-size: 15px;
+    line-height: 1.6;
+}
+.checkout-timesheet-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 16px 0;
+}
+.checkout-timesheet-summary > div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    padding: 10px;
+    background: #f8fafc;
+    border: 1px solid #e8edf2;
+    border-radius: 7px;
+}
+.checkout-timesheet-summary span {
+    color: #94a3b8;
+    font-size: 10px;
+}
+.checkout-timesheet-summary strong {
+    color: #334155;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+.checkout-timesheet-entries {
+    max-height: 260px;
+    overflow: auto;
+    border: 1px solid #e8edf2;
+    border-radius: 7px;
+}
+.checkout-timesheet-entry {
+    display: grid;
+    grid-template-columns: 1.1fr 1.3fr 60px;
+    gap: 10px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #475569;
+    font-size: 11px;
+}
+.checkout-timesheet-entry:last-of-type {
+    border-bottom: 0;
+}
+.checkout-timesheet-entry span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.checkout-timesheet-entry span:last-child {
+    text-align: right;
+    white-space: nowrap;
+}
+.checkout-timesheet-entry-heading {
+    position: sticky;
+    top: 0;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 650;
+}
+.checkout-timesheet-empty {
+    margin: 0;
+    padding: 16px;
+    color: #94a3b8;
+    font-size: 11px;
+    text-align: center;
+}
+.checkout-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 9px;
+    margin-top: 20px;
+}
+
+.checkout-goto-timesheet {
+    margin-right: auto;
+}
+
+@media (max-width: 520px) {
+    .checkout-timesheet-summary {
+        grid-template-columns: 1fr;
+    }
+    .checkout-timesheet-entry {
+        grid-template-columns: 1fr 1fr 48px;
+        gap: 6px;
+        padding: 9px;
+        font-size: 10px;
+    }
+    .checkout-modal {
+        padding: 17px;
+    }
+}
+
 /* =========================================================
    RESPONSIVE LAYOUT
 \\========================================================= */

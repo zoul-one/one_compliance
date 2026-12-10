@@ -1,23 +1,6 @@
-
 <template>
     <div class="project-status-cards">
         <div class="project-status-grid">
-            <!-- TOTAL PROJECTS -->
-            <div class="status-card" data-tour="status-cards">
-                <div class="status-card-header">
-                    <div class="status-heading">
-                        <span class="status-icon">
-                            <Icon name="lucide-folder-kanban" />
-                        </span>
-                        <span class="status-label">Total Projects</span>
-                    </div>
-                </div>
-
-                <div class="status-value">
-                    <Skeleton v-if="loading && !hasData" class="manager-card-value-skeleton" />
-                    <template v-else>{{ hasData ? totalProjects : '—' }}</template>
-                </div>
-            </div>
 
             <!-- ASSIGNED PROJECTS -->
             <div class="status-card assigned-card" data-tour="assigned-projects">
@@ -745,22 +728,34 @@
                     <button type="button" class="retry-button" @click="reloadPerformance">Retry</button>
                 </div>
                 <div v-else-if="performanceLoading && !performanceData" class="manager-performance-modal-skeleton">
-                    <div class="manager-performance-kpi-skeleton-grid">
-                        <div v-for="item in 8" :key="item" class="manager-performance-kpi-skeleton">
+                    <!-- Same grid + cards as the real KPIs -->
+                    <div class="performance-kpi-grid">
+                        <div v-for="item in 8" :key="item" class="performance-kpi performance-kpi-skeleton">
                             <Skeleton class="manager-performance-kpi-label" />
                             <Skeleton class="manager-performance-kpi-value" />
                             <Skeleton class="manager-performance-kpi-caption" />
                         </div>
                     </div>
-                    <div class="manager-performance-table-skeleton">
-                        <Skeleton class="manager-performance-table-heading" />
-                        <div v-for="row in 5" :key="row" class="manager-performance-table-row">
-                            <Skeleton class="manager-performance-table-cell wide" />
-                            <Skeleton class="manager-performance-table-cell" />
-                            <Skeleton class="manager-performance-table-cell" />
-                            <Skeleton class="manager-performance-table-cell" />
+
+                    <!-- Same section + bordered table box as the real table -->
+                    <section class="performance-table-section">
+                        <div class="performance-table-heading">
+                            <Skeleton class="manager-performance-table-title" />
+                            <Skeleton class="manager-performance-table-count" />
                         </div>
-                    </div>
+                        <div class="performance-table-wrap">
+                            <div class="manager-performance-table-row is-head">
+                                <Skeleton v-for="col in 6" :key="col" class="manager-performance-table-cell" />
+                            </div>
+                            <div v-for="row in 5" :key="row" class="manager-performance-table-row">
+                                <div class="manager-performance-table-employee">
+                                    <Skeleton class="manager-performance-table-name" />
+                                    <Skeleton class="manager-performance-table-sub" />
+                                </div>
+                                <Skeleton v-for="col in 5" :key="col" class="manager-performance-table-cell" />
+                            </div>
+                        </div>
+                    </section>
                 </div>
                 <template v-else-if="performanceData">
                     <div class="performance-kpi-grid">
@@ -1849,7 +1844,7 @@ function formatMonth(value) {
     overflow-y: auto;
 
     background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(4px);
+    backdrop-filter: blur(3px);
 
     z-index: 99999;
 }
@@ -2457,7 +2452,7 @@ function formatMonth(value) {
     position: fixed; inset: 0; z-index: 10050; display: flex; align-items: center;
     justify-content: center; padding: 24px;
     background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(4px);
+    backdrop-filter: blur(3px);
 }
 .performance-modal {
     position: relative;
@@ -2897,68 +2892,79 @@ function formatMonth(value) {
     width: 90%;
 }
 
+/* Layout comes from the real classes (performance-kpi-grid, performance-kpi,
+   performance-table-section, performance-table-wrap). Only bar sizes here. */
 .manager-performance-modal-skeleton {
     display: flex;
     flex-direction: column;
-    gap: 22px;
-    padding: 18px 0;
 }
-.manager-performance-kpi-skeleton-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-}
-.manager-performance-kpi-skeleton {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    padding: 15px;
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
+.performance-kpi-skeleton,
+.performance-kpi-skeleton:hover {
+    transform: none;
+    cursor: default;
 }
 .manager-performance-kpi-label {
-    width: 72%;
-    height: 12px;
+    width: 60%;
+    height: 13px;
 }
 .manager-performance-kpi-value {
-    width: 48px;
-    height: 23px;
+    width: 56px;
+    height: 28px;
 }
 .manager-performance-kpi-caption {
-    width: 86%;
-    height: 10px;
+    width: 75%;
+    height: 11px;
 }
-.manager-performance-table-skeleton {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+.manager-performance-table-title {
+    width: 190px;
+    height: 16px;
 }
-.manager-performance-table-heading {
-    width: 175px;
-    height: 17px;
-    margin-bottom: 4px;
+.manager-performance-table-count {
+    width: 120px;
+    height: 12px;
 }
 .manager-performance-table-row {
     display: grid;
-    grid-template-columns: 2fr 1fr 1fr 1fr;
-    gap: 14px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border-color);
+    grid-template-columns: minmax(180px, 2fr) repeat(5, minmax(0, 1fr));
+    align-items: center;
+    gap: 16px;
+    padding: 14px 13px;
+    border-bottom: 1px solid #f0f2f5;
 }
-.manager-performance-table-cell {
-    width: 78%;
+.manager-performance-table-row:last-child {
+    border-bottom: 0;
+}
+.manager-performance-table-row.is-head {
+    padding: 13px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e8edf2;
+}
+.manager-performance-table-employee {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.manager-performance-table-name {
+    width: 110px;
     height: 13px;
 }
-.manager-performance-table-cell.wide {
-    width: 90%;
+.manager-performance-table-sub {
+    width: 80px;
+    height: 10px;
+}
+.manager-performance-table-cell {
+    width: 60%;
+    height: 12px;
+}
+.manager-performance-table-row.is-head .manager-performance-table-cell {
+    width: 70%;
+    height: 11px;
 }
 
 @media (max-width: 640px) {
-    .manager-sales-modal-kpis,
-    .manager-performance-kpi-skeleton-grid {
+    .manager-sales-modal-kpis {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 </style>
-
