@@ -43,7 +43,7 @@ function ensurePopupStyle() {
         /* Move the heading down without changing the header layout */
         .document-comments-dialog .modal-header .modal-title {
             position: relative;
-            top: 5px;
+            top: 0;
         }
 
         .document-comments-dialog .modal-header .btn-modal-close,
