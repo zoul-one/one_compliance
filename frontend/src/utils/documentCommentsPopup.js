@@ -1,10 +1,4 @@
-// ============================================================
-// DOCUMENT COMMENTS POPUP
-// Native Project / Task form (iframe) trimmed to its footer only:
-// the real Comments box + Activity timeline (edit, menu, mentions,
-// "Show all activity"), exactly as on the Desk form.
-// Task popups also show the linked Project under the heading.
-// ============================================================
+
 
 import { attachFrameLoader } from './frameLoader'
 
@@ -43,7 +37,7 @@ function ensurePopupStyle() {
         /* Move the heading down without changing the header layout */
         .document-comments-dialog .modal-header .modal-title {
             position: relative;
-            top: 5px;
+            top: 0;
         }
 
         .document-comments-dialog .modal-header .btn-modal-close,
@@ -236,6 +230,7 @@ export function openDocumentCommentsPopup(doctype, name, subject = '', context =
         const win = iframe.contentWindow
         if (!doc || !win?.frappe) return   // blanked on close
 
+        const noComments = __('No comments yet').replace(/"/g, '\\"')
         const style = doc.createElement('style')
         style.textContent = `
             /* Desk chrome + form header and body: only the footer stays */
@@ -254,6 +249,22 @@ export function openDocumentCommentsPopup(doctype, name, subject = '', context =
                 min-height: 0 !important;
             }
             body { padding-top: 0 !important; overflow-x: hidden; }
+
+            /* ---- Comments only: comment box + comment cards ---- */
+            /* Hide every timeline row that is not a comment,
+               but never the row holding the comment box */
+            .form-footer .timeline-item:not([data-doctype="Comment"]):not(:has(.comment-input-wrapper, .comment-box)) {
+                display: none !important;
+            }
+
+            /* Empty state when there are no comments yet */
+            .form-footer .timeline-items:not(:has(.timeline-item[data-doctype="Comment"]))::after {
+                content: "${noComments}";
+                display: block;
+                padding: 12px 0 4px;
+                color: var(--text-muted);
+                font-size: var(--text-sm);
+            }
         `
         doc.head.appendChild(style)
 

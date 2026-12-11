@@ -850,6 +850,86 @@ async function openBillingInstruction(project) {
 
     const dialog = new frappe.ui.Dialog(dialogOptions)
 
+    // Apply the shared dashboard close-button standard to this native
+    // Frappe Dialog. The existing Frappe close button and its click handler
+    // are retained; only its appearance and accessible label are updated.
+    dialog.$wrapper.addClass('billing-instruction-dialog')
+
+    if (!document.getElementById('billing-instruction-dialog-close-style')) {
+        const style = document.createElement('style')
+        style.id = 'billing-instruction-dialog-close-style'
+        style.textContent = `
+            .billing-instruction-dialog .modal-header {
+                position: relative;
+                display: flex;
+                align-items: center;
+                min-height: 58px;
+                padding: 14px 60px 20px 15px;
+            }
+
+            .billing-instruction-dialog .modal-header .modal-title {
+                margin: 0;
+                line-height: 30px;
+            }
+
+            .billing-instruction-dialog .modal-header .close,
+            .billing-instruction-dialog .modal-header .btn-modal-close,
+            .billing-instruction-dialog .modal-header button[aria-label="Close"] {
+                position: absolute;
+                top: 50%;
+                right: 18px;
+                transform: translateY(-50%);
+                width: 30px;
+                height: 30px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 0;
+                border: 0;
+                border-radius: 6px;
+                background-color: #f3f4f6;
+                color: #374151;
+                opacity: 1;
+                cursor: pointer;
+                flex-shrink: 0;
+            }
+
+            .billing-instruction-dialog .modal-header .close:hover,
+            .billing-instruction-dialog .modal-header .btn-modal-close:hover,
+            .billing-instruction-dialog .modal-header button[aria-label="Close"]:hover {
+                background-color: #e5e7eb;
+                color: #374151;
+                opacity: 1;
+            }
+
+            .billing-instruction-dialog .modal-header .close svg,
+            .billing-instruction-dialog .modal-header .btn-modal-close svg,
+            .billing-instruction-dialog .modal-header button[aria-label="Close"] svg {
+                width: 16px;
+                height: 16px;
+            }
+        `
+        document.head.appendChild(style)
+    }
+
+    // Frappe versions use different close-button selectors. Find the
+    // existing control without replacing it, so its native hide handler stays.
+    const closeButton = dialog.$wrapper.find(
+        '.modal-header .close, .modal-header .btn-modal-close, .modal-header button[aria-label="Close"]'
+    ).first()
+
+    if (closeButton.length) {
+        closeButton.attr('aria-label', __('Close dialog'))
+        closeButton.attr('title', __('Close'))
+        closeButton.empty().append(`
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                 aria-hidden="true" focusable="false">
+                <path d="M18 6 6 18M6 6l12 12"></path>
+            </svg>
+        `)
+    }
+
     dialog.fields_dict.project_info.$wrapper.html(`
         <div class="text-muted small" style="margin-bottom: var(--margin-sm, 8px)">
             ${esc(__('Project'))}:
@@ -1822,8 +1902,8 @@ function projectStatusTheme(status) {
     justify-content: space-between;
     gap: 10px;
     padding: 10px 16px;
-    border-bottom: 1px solid #e2e8f0;
-    background: #f8fafc;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--surface-gray-2);
     overflow: hidden;
     flex-shrink: 0;
 }
