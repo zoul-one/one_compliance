@@ -1992,8 +1992,10 @@ def mark_all_notifications_as_read():
 @frappe.whitelist()
 def get_my_todos():
     """
-    Return ToDo records assigned to the currently logged-in user.
+    Return open ToDo records assigned to the currently logged-in user.
     Includes Task-linked, Project-linked and other ToDo records.
+    Closed/Cancelled ToDos are excluded: the dashboard only lists Pending/Overdue,
+    and fetching them used to push newly created ToDos past the page limit.
     """
     user = frappe.session.user
     if not user or user == "Guest":
@@ -2002,6 +2004,7 @@ def get_my_todos():
         "ToDo",
         filters={
             "allocated_to": user,
+            "status": "Open",
         },
         fields=[
             "name",
@@ -2013,7 +2016,7 @@ def get_my_todos():
             "reference_name",
             "creation",
         ],
-        order_by="date asc, creation desc",
+        order_by="creation desc",
         limit_page_length=500,
     )
     return todos

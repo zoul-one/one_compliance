@@ -147,6 +147,31 @@
                             </button>
                         </div>
                     </div>
+                    <div class="todo-priority-control">
+                        <button
+                            type="button"
+                            class="todo-priority-trigger"
+                            @click="showSortMenu = !showSortMenu"
+                            :aria-expanded="showSortMenu"
+                        >
+                            Sort: {{ activeSortLabel }}
+                            <Icon name="lucide-chevron-down" />
+                        </button>
+                        <div v-if="showSortMenu" class="todo-priority-menu">
+                            <button
+                                v-for="option in todoSortOptions"
+                                :key="option.value"
+                                type="button"
+                                :class="{ selected: activeTodoSort === option.value }"
+                                @click="
+                                    activeTodoSort = option.value;
+                                    showSortMenu = false
+                                "
+                            >
+                                {{ option.label }}
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
             </div>
@@ -305,10 +330,8 @@
     </section>
 </template>
 <script setup>
-import { computed, reactive, ref, onMounted,watch } from 'vue'
-import { Badge, Button, Icon, FormControl, TabButtons, Skeleton } from 'frappe-ui'
-
-
+import { computed, reactive, ref, onMounted, watch } from 'vue'
+import { Badge, Button, Icon, FormControl, TabButtons } from 'frappe-ui'
 // ==================================================
 // ACTIVE TAB
 // ==================================================
@@ -500,8 +523,14 @@ function formatTodo(record) {
         priority: record.priority || 'Medium',
         status: record.status,
         completed: record.status === 'Closed',
+        creation: record.creation || '',
     }
 }
+// Refresh ToDos whenever the user opens the To-Do tab, so newly
+// assigned ToDos appear without a full page reload.
+watch(activeTab, tab => {
+    if (tab === 'todo') loadTodos()
+})
 // Load ToDo records assigned to the logged-in user.
 async function loadTodos() {
     try {
@@ -556,8 +585,47 @@ const filteredTodoTasks = computed(() => {
     if (activePriorityFilter.value !== 'All') {
         result = result.filter(task => task.priority === activePriorityFilter.value)
     }
-    return result
+    return sortTodos(result, activeTodoSort.value)
 })
+// ==================================================
+// TODO SORTING
+// ==================================================
+const todoSortOptions = [
+    { label: 'Newest first', value: 'newest' },
+    { label: 'Oldest first', value: 'oldest' },
+    { label: 'Due date', value: 'due' },
+    { label: 'Priority', value: 'priority' },
+]
+const activeTodoSort = ref('newest')
+const showSortMenu = ref(false)
+const activeSortLabel = computed(
+    () => todoSortOptions.find(option => option.value === activeTodoSort.value)?.label || ''
+)
+const PRIORITY_RANK = { High: 0, Medium: 1, Low: 2 }
+function sortTodos(tasks, sortBy) {
+    const byNewest = (a, b) => (b.creation || '').localeCompare(a.creation || '')
+    const sorted = [...tasks]
+    if (sortBy === 'oldest') {
+        sorted.sort((a, b) => byNewest(b, a))
+    } else if (sortBy === 'due') {
+        // Earliest deadline first; ToDos without a deadline go last.
+        sorted.sort((a, b) => {
+            if (!a.deadline && !b.deadline) return byNewest(a, b)
+            if (!a.deadline) return 1
+            if (!b.deadline) return -1
+            return a.deadline.localeCompare(b.deadline) || byNewest(a, b)
+        })
+    } else if (sortBy === 'priority') {
+        sorted.sort(
+            (a, b) =>
+                (PRIORITY_RANK[a.priority] ?? 3) - (PRIORITY_RANK[b.priority] ?? 3) ||
+                byNewest(a, b)
+        )
+    } else {
+        sorted.sort(byNewest)
+    }
+    return sorted
+}
 // ==================================================
 // TASK STATUS AND DEADLINE HELPERS
 // ==================================================
