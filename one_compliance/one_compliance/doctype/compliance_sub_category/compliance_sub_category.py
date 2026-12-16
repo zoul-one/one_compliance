@@ -131,6 +131,11 @@ def create_compliance_item_from_sub_category(doc, sub_category, rate):
 	if not frappe.db.exists('Item', {'item_code':sub_category}):
 		# Fetch the 'Services' Item Group
 		item_group = frappe.db.get_single_value("Compliance Settings", 'compliance_service_item_group')
+		# Validate configuration
+		if not item_group:
+			frappe.throw(
+            _("Please configure Compliance Service Item Group in Compliance Settings.")
+        )
 
 		# Create a new Compliance Item document
 		compliance_item = frappe.get_doc({

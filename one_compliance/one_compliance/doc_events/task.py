@@ -705,6 +705,18 @@ def set_task_readiness_flow_on_creation(doc, method=None):
 
 
 
+def _task_serial_sort_key(task):
+	"""Sort tasks by numeric custom serial number, then by creation time."""
+	serial_number = task.get("custom_serial_number")
+
+	try:
+		serial_number = int(serial_number) if serial_number not in (None, "") else 0
+	except (TypeError, ValueError):
+		serial_number = 0
+
+	return (serial_number, task.get("creation") or "")
+
+
 def on_task_update(doc, method=None):
 	if doc.status != "Completed" or doc.readiness_status != "Ready":
 		return
@@ -729,7 +741,7 @@ def on_task_update(doc, method=None):
 	if not project_template.enable_task_readiness_flow:
 		return
 
-	# Determine next task primarily by the project's own task sequence (custom_serial_number 1, 2, 3...)
+	# Determine the next task by numeric project sequence, with creation as a tie-breaker.
 	next_task = None
 
 	if doc.custom_serial_number:
@@ -743,21 +755,23 @@ def on_task_update(doc, method=None):
 					"readiness_status": ["!=", "Ready"],
 					"status": ["not in", ["Completed", "Cancelled"]]
 				},
-				fields=["name", "custom_serial_number", "readiness_status"],
-				order_by="CAST(custom_serial_number AS UNSIGNED) asc, creation asc"
+				fields=["name", "custom_serial_number", "readiness_status", "creation"],
+				order_by="creation asc"
 			)
-			for t in higher_serial_tasks:
-				if t.custom_serial_number:
+			higher_serial_tasks.sort(key=_task_serial_sort_key)
+
+			for task in higher_serial_tasks:
+				if task.custom_serial_number:
 					try:
-						if int(t.custom_serial_number) > current_serial:
-							next_task = t
+						if int(task.custom_serial_number) > current_serial:
+							next_task = task
 							break
-					except ValueError:
+					except (TypeError, ValueError):
 						pass
-		except ValueError:
+		except (TypeError, ValueError):
 			pass
 
-	# Fallback: find the earliest incomplete, non-ready task in the project
+	# Fallback: choose the earliest incomplete, non-ready task by the same sequence.
 	if not next_task:
 		fallback_tasks = frappe.get_all(
 			"Task",
@@ -767,10 +781,10 @@ def on_task_update(doc, method=None):
 				"readiness_status": ["!=", "Ready"],
 				"status": ["not in", ["Completed", "Cancelled"]]
 			},
-			fields=["name", "readiness_status"],
-			order_by="CAST(custom_serial_number AS UNSIGNED) asc, creation asc",
-			limit=1
+			fields=["name", "custom_serial_number", "readiness_status", "creation"],
+			order_by="creation asc"
 		)
+		fallback_tasks.sort(key=_task_serial_sort_key)
 		if fallback_tasks:
 			next_task = fallback_tasks[0]
 

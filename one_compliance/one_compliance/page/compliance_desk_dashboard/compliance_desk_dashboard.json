@@ -1,10 +1,20 @@
 {
-    "doctype": "Page",
-    "name": "compliance-desk-dashboard",
-    "page_name": "compliance-desk-dashboard",
-    "module": "One Compliance",
-    "title": "Compliance Desk Dashboard",
-    "standard": "Yes",
-    "roles": [],
-    "system_page": 0
+ "content": null,
+ "creation": "2026-12-05 23:24:36.232189",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-12-05 23:30:39.625446",
+ "modified_by": "Administrator",
+ "module": "One Compliance",
+ "name": "compliance-desk-dashboard",
+ "owner": "Administrator",
+ "page_name": "compliance-desk-dashboard",
+ "roles": [],
+ "script": null,
+ "shared_page": 0,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Compliance Desk Dashboard"
 }

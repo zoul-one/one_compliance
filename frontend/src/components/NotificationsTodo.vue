@@ -1,12 +1,7 @@
 <template>
     <section class="activity-panel">
         <!-- COMBINED HEADER AND TAB SWITCHER -->
-        <div class="activity-header" >
-            <div class="activity-heading">
-                <h3>
-                    {{ activeTab === 'notifications' ? 'Notifications' : 'My To-Do' }}
-                </h3>
-            </div>
+        <div class="activity-header">
             <div class="activity-tabs">
                 <TabButtons
                     v-model="activeTab"
@@ -22,7 +17,8 @@
             <!-- NOTIFICATION OVERVIEW -->
             <div class="notification-toolbar">
                 <div class="notification-summary">
-                    <Badge theme="blue">
+                    <Skeleton v-if="notificationsLoading" class="activity-count-skeleton" />
+                    <Badge v-else theme="blue">
                         {{ unreadCount }}
                     </Badge>
                     <span>Unread notifications</span>
@@ -40,14 +36,30 @@
                     Mark all as read
                 </Button>
             </div>
+            <!-- NOTIFICATION LOADING SKELETON -->
+            <div v-if="notificationsLoading" class="activity-skeleton-list" aria-label="Loading notifications">
+                <div v-for="item in 4" :key="`notification-skeleton-${item}`" class="notification-item notification-skeleton-row">
+                    <div class="notification-icon-wrapper">
+                        <Skeleton class="activity-skeleton-icon" />
+                    </div>
+                    <div class="notification-content">
+                        <Skeleton class="activity-skeleton-line activity-skeleton-title" />
+                        <div class="activity-skeleton-meta">
+                            <Skeleton class="activity-skeleton-line activity-skeleton-short" />
+                            <Skeleton class="activity-skeleton-line activity-skeleton-time" />
+                        </div>
+                    </div>
+                </div>
+            </div>
             <!-- NOTIFICATION ITEMS -->
-            <div
-                v-for="notification in notifications"
-                :key="notification.id"
-                class="notification-item"
-                :class="{ unread: !notification.read }"
-                @click="markAsRead(notification)"
-            >
+            <template v-else-if="notifications.length">
+                <div
+                    v-for="notification in notifications"
+                    :key="notification.id"
+                    class="notification-item"
+                    :class="{ unread: !notification.read }"
+                    @click="markAsRead(notification)"
+                >
                 <div class="notification-icon-wrapper">
                     <div
                         class="notification-type-icon"
@@ -73,9 +85,10 @@
                         <span>{{ notification.time }}</span>
                     </div>
                 </div>
-            </div>
+                </div>
+            </template>
             <div
-                v-if="!notifications.length"
+                v-else-if="!notificationsLoading"
                 class="activity-empty-state"
             >
                 <Icon name="lucide-bell-off" />
@@ -99,7 +112,9 @@
                     >
                         {{ pendingTasksCount }} Pending
                     </button>
+                    <Skeleton v-if="todosLoading" class="activity-todo-count-skeleton" />
                     <button
+                        v-else
                         type="button"
                         class="todo-filter-badge todo-filter-overdue"
                         :class="{ active: activeTodoFilter === 'Overdue' }"
@@ -160,13 +175,31 @@
                 </div>
 
             </div>
+            <!-- TODO LOADING SKELETON -->
+            <div v-if="todosLoading" class="activity-skeleton-list" aria-label="Loading tasks">
+                <div v-for="item in 5" :key="`todo-skeleton-${item}`" class="todo-item todo-skeleton-row">
+                    <div class="todo-checkbox-wrapper">
+                        <Skeleton class="activity-skeleton-checkbox" />
+                    </div>
+                    <div class="todo-content">
+                        <Skeleton class="activity-skeleton-line activity-skeleton-title" />
+                        <div class="todo-meta">
+                            <Skeleton class="activity-skeleton-line activity-skeleton-deadline" />
+                            <Skeleton class="activity-skeleton-pill" />
+                            <Skeleton class="activity-skeleton-pill activity-skeleton-priority" />
+                        </div>
+                    </div>
+                    <Skeleton class="activity-skeleton-action" />
+                </div>
+            </div>
             <!-- TASK ITEMS -->
-            <div
-                v-for="task in filteredTodoTasks"
-                :key="task.id"
-                class="todo-item"
-                :class="{ 'todo-completed': task.completed }"
-            >
+            <template v-else-if="filteredTodoTasks.length">
+                <div
+                    v-for="task in filteredTodoTasks"
+                    :key="task.id"
+                    class="todo-item"
+                    :class="{ 'todo-completed': task.completed }"
+                >
                 <div class="todo-checkbox-wrapper">
                     <input
                         type="checkbox"
@@ -214,10 +247,11 @@
                     <template #prefix>
                         <Icon name="lucide-pencil" />
                     </template>
-                </Button>
-            </div>
+                    </Button>
+                </div>
+            </template>
             <div
-                v-if="!filteredTodoTasks.length"
+                v-else-if="!todosLoading"
                 class="activity-empty-state"
             >
                 <Icon name="lucide-clipboard-check" />
@@ -236,16 +270,14 @@
                         <h3>Edit Task</h3>
                         <p>Update your task details</p>
                     </div>
-                    <Button
-                        variant="ghost"
-                        theme="gray"
-                        size="sm"
+                    <button
+                        type="button"
+                        class="modal-close"
+                        aria-label="Close dialog"
                         @click="closeEditTask"
                     >
-                        <template #prefix>
-                            <Icon name="lucide-x" />
-                        </template>
-                    </Button>
+                        <Icon name="lucide-x" />
+                    </button>
                 </div>
                 <div class="todo-modal-body">
                     <FormControl
@@ -311,6 +343,10 @@ const props = defineProps({
     },
 })
 const activeTab = ref(props.initialTab)
+// Parent calls this on each open (component stays alive via v-show)
+defineExpose({
+    setTab: (tab) => { activeTab.value = tab },
+})
 const activityTabOptions = computed(() => [
     {
         label: unreadCount.value
@@ -329,6 +365,7 @@ const activityTabOptions = computed(() => [
 // NOTIFICATIONS - FRAPPE API
 // ==================================================
 const notifications = ref([])
+const notificationsLoading = ref(true)
 const unreadCount = computed(() =>
     notifications.value.filter(item => !item.read).length
 )
@@ -405,6 +442,8 @@ async function loadNotifications() {
         notifications.value = (result.message || []).map(formatNotification)
     } catch (error) {
         console.error('Failed to load notifications:', error)
+    } finally {
+        notificationsLoading.value = false
     }
 }
 // Mark an individual notification as read.
@@ -473,6 +512,7 @@ onMounted(() => {
 // TO-DO - FRAPPE API
 // ==================================================
 const todoTasks = ref([])
+const todosLoading = ref(true)
 // Convert Frappe ToDo records into the existing UI format.
 function formatTodo(record) {
     const description = toPlainText(record.description)
@@ -508,6 +548,8 @@ async function loadTodos() {
         todoTasks.value = (result.message || []).map(formatTodo)
     } catch (error) {
         console.error('Failed to load ToDo records:', error)
+    } finally {
+        todosLoading.value = false
     }
 }
 const pendingTasksCount = computed(() =>
@@ -516,6 +558,16 @@ const pendingTasksCount = computed(() =>
 
 const overdueTasksCount = computed(() =>
     todoTasks.value.filter(task => taskStatus(task) === 'Overdue').length
+)
+// --------------------------------------------------
+// SEND COUNTS UP (for toolbar badges)
+// --------------------------------------------------
+const emit = defineEmits(['counts-change'])
+
+watch(
+    [unreadCount, pendingTasksCount],
+    ([unread, pending]) => emit('counts-change', { unread, pending }),
+    { immediate: true }
 )
 // ==================================================
 // TODO FILTERS
@@ -723,30 +775,26 @@ async function saveTask() {
     border-bottom: 1px solid var(--border-color);
     flex-shrink: 0;
 }
-.activity-heading {
-    min-width: 0;
-}
-.activity-header h3 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 450;
-    color: var(--text-color);
-}
-.activity-header p {
-    margin: 4px 0 0;
-    font-size: 11px;
-    color: var(--text-muted);
-}
 .activity-tabs {
     display: flex;
     align-items: center;
     gap: 5px;
     flex-shrink: 0;
+    /* Leave clear space for the parent popup's close button. */
+    margin-right: 42px;
+}
+
+.activity-tabs :deep(button) {
+    min-height: 18px;
+    padding: 4px 12px;
+    font-size: 12px;
 }
 /* ==================================================
    SHARED SCROLLABLE AREA
 \================================================== */
 .activity-list {
+    display: flex;
+    flex-direction: column;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -1131,21 +1179,104 @@ async function saveTask() {
     flex-shrink: 0;
 }
 /* ==================================================
-   EMPTY STATE
-\================================================== */
-.activity-empty-state {
-    min-height: 150px;
+   LOADING SKELETONS
+================================================== */
+.activity-skeleton-list {
     display: flex;
+    flex-direction: column;
+}
+
+.notification-skeleton-row,
+.todo-skeleton-row {
+    pointer-events: none;
+}
+
+.activity-skeleton-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 4px;
+}
+
+.activity-skeleton-line {
+    display: block;
+    height: 10px;
+    border-radius: 4px;
+}
+
+.activity-skeleton-title {
+    width: min(72%, 280px);
+    height: 12px;
+}
+
+.activity-skeleton-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 7px;
+}
+
+.activity-skeleton-short { width: 85px; }
+.activity-skeleton-time { width: 65px; }
+
+.activity-count-skeleton {
+    width: 24px;
+    height: 20px;
+    border-radius: 10px;
+}
+
+.activity-todo-count-skeleton {
+    width: 76px;
+    height: 22px;
+    border-radius: 12px;
+}
+
+.activity-skeleton-checkbox {
+    width: 15px;
+    height: 15px;
+    border-radius: 3px;
+}
+
+.activity-skeleton-deadline { width: 78px; }
+
+.activity-skeleton-pill {
+    width: 64px;
+    height: 17px;
+    border-radius: 20px;
+}
+
+.activity-skeleton-priority { width: 76px; }
+
+.activity-skeleton-action {
+    width: 28px;
+    height: 28px;
+    border-radius: 5px;
+    flex-shrink: 0;
+}
+
+/* ==================================================
+   EMPTY STATE
+================================================== */
+.activity-empty-state {
+    display: flex;
+    flex: 1;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 9px;
+    width: 100%;
+    min-height: 220px;
+    box-sizing: border-box;
+    padding: 24px 16px;
+    gap: 12px;
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.5;
+    text-align: center;
 }
 .activity-empty-state :deep(svg) {
-    width: 24px;
-    height: 24px;
+    width: 34px;
+    height: 34px;
+    stroke-width: 1.8;
 }
 /* ==================================================
    EDIT TASK MODAL
@@ -1158,7 +1289,7 @@ async function saveTask() {
     align-items: center;
     justify-content: center;
     padding: 20px;
-    background: rgba(15, 23, 42, 0.58);
+    background: rgba(0, 0, 0, 0.5);
 }
 .todo-modal {
     width: 100%;
@@ -1175,12 +1306,38 @@ async function saveTask() {
 }
 .todo-modal-header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    padding: 18px 22px;
+    /* The modal has a 1px border, so 17px internal padding places
+       the close button exactly 18px from the modal's outer edges. */
+    padding: 17px;
     border-bottom: 1px solid var(--border-color);
     background: var(--surface-card);
+}
+
+.modal-close {
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background-color: #f3f4f6;
+    color: #374151;
+    cursor: pointer;
+}
+
+.modal-close:hover {
+    background-color: #e5e7eb;
+}
+
+.modal-close :deep(svg) {
+    width: 16px;
+    height: 16px;
 }
 .todo-modal-header h3 {
     margin: 0;
@@ -1255,9 +1412,13 @@ async function saveTask() {
     }
     .activity-tabs {
         width: 100%;
+        margin-right: 0;
     }
     .activity-tabs :deep(button) {
         flex: 1;
+        min-height: 34px;
+        padding: 7px 12px;
+        font-size: 12px;
     }
     .notification-item,
     .todo-item {
@@ -1269,7 +1430,11 @@ async function saveTask() {
     .todo-modal-backdrop {
         padding: 12px;
     }
-    .todo-modal-header,
+    .todo-modal-header {
+        /* Keep the standard 18px outer-edge close-button offset on mobile. */
+        padding: 17px;
+    }
+
     .todo-modal-body {
         padding: 15px;
     }
