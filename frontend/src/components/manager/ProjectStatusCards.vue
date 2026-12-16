@@ -206,10 +206,13 @@
                     <span class="sales-open-icon"><Icon name="lucide-arrow-up-right" /></span>
                 </div>
 
-                <div v-if="performanceLoading && !performanceData" class="manager-performance-card-skeleton">
-                    <Skeleton class="manager-performance-value-skeleton" />
-                    <Skeleton class="manager-performance-caption-skeleton" />
-                    <Skeleton class="manager-performance-line-skeleton" />
+                <div v-if="performanceLoading && !performanceData" class="manager-sales-card-skeleton">
+                    <Skeleton class="manager-sales-value-skeleton" />
+                    <Skeleton class="manager-sales-caption-skeleton" />
+                    <div class="manager-sales-summary-skeleton">
+                        <Skeleton class="manager-sales-line-skeleton" />
+                        <Skeleton class="manager-sales-line-skeleton short" />
+                    </div>
                 </div>
                 <div v-else-if="performanceError" class="sales-card-loading error-text">
                     Unable to load performance
@@ -1106,7 +1109,7 @@ const performanceToDate = ref(performanceTodayString)
 const performanceAdvancedFrom = ref(performanceFromDate.value)
 const performanceAdvancedTo = ref(performanceToDate.value)
 const performanceResource = createResource({
-    url: '/api/method/one_compliance.one_compliance.api.manager_performance.get_company_performance',
+    url: '/api/method/one_compliance.one_compliance.api.manager_dashboard.get_company_performance',
     auto: false,
 })
 

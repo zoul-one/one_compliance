@@ -2,9 +2,9 @@ import frappe
 from frappe.utils import getdate, today
 
 
-# The Manager Dashboard is client-facing, but financial records must retain
-# their originating company because base currencies and ledgers are company-specific.
-
+#=============================================================================
+#SALES PERFORMANCE DASHBOARD (MANAGER VIEW)
+#=============================================================================
 
 def _get_date_range(filters):
     """Default to the current Indian financial year (1 April to today)."""
@@ -678,4 +678,178 @@ def get_dashboard_data(from_date=None, to_date=None):
         ],
         "company_overview": company_overviews,
         "company_monthly_trend": company_monthly_trend,
+    }
+
+
+
+#============================================================================
+# COMPANY WIDE PERFORMANCE KPIs
+#============================================================================
+
+@frappe.whitelist()
+def get_company_performance(from_date=None, to_date=None):
+    """Return company-wide employee performance KPIs for a date range.
+
+    Attendance punctuality comes from submitted HRMS Attendance flags. LOP is
+    derived from approved Leave Applications whose Leave Type is marked LWP.
+    Task ownership follows Task-linked ToDo. This endpoint intentionally has no
+    role restrictions in this initial phase, as requested.
+    """
+    end_date = getdate(to_date or today())
+    if from_date:
+        start_date = getdate(from_date)
+    else:
+        fy_year = end_date.year if end_date.month >= 4 else end_date.year - 1
+        start_date = getdate(f"{fy_year}-04-01")
+    if start_date > end_date:
+        frappe.throw("From Date cannot be later than To Date.")
+
+    employees = frappe.get_all(
+        "Employee",
+        filters={"status": "Active"},
+        fields=["name", "employee_name", "department", "designation", "company"],
+        order_by="employee_name asc",
+    )
+    employee_ids = [row.name for row in employees]
+    if not employee_ids:
+        return {"period": {"from_date": str(start_date), "to_date": str(end_date)}, "summary": {}, "employees": []}
+
+    # Submitted Attendance records carry HRMS' evaluated late/early flags.
+    attendance_rows = frappe.get_all(
+        "Attendance",
+        filters={
+            "employee": ["in", employee_ids],
+            "attendance_date": ["between", [start_date, end_date]],
+            "docstatus": 1,
+        },
+        fields=["employee", "attendance_date", "status", "late_entry", "early_exit"],
+    )
+    attendance = {emp: {"present": 0, "late": 0, "early": 0, "on_time": 0, "absent": 0} for emp in employee_ids}
+    for row in attendance_rows:
+        stats = attendance[row.employee]
+        status = (row.status or "").strip()
+        if status == "Present":
+            stats["present"] += 1
+            if row.late_entry:
+                stats["late"] += 1
+            if row.early_exit:
+                stats["early"] += 1
+            # On-time attendance here means the employee was not flagged late
+            # at check-in; early checkout is tracked as a separate KPI.
+            if not row.late_entry:
+                stats["on_time"] += 1
+        elif status == "Absent":
+            stats["absent"] += 1
+
+    # Approved LWP applications; total_leave_days respects HRMS half-day logic.
+    lwp_rows = frappe.db.sql(
+        """
+        SELECT
+            la.employee,
+            SUM(COALESCE(la.total_leave_days, 0)) AS lop_days
+        FROM `tabLeave Application` la
+        INNER JOIN `tabLeave Type` lt ON lt.name = la.leave_type
+        WHERE la.docstatus = 1
+        AND la.status = 'Approved'
+        AND COALESCE(lt.is_lwp, 0) = 1
+        AND la.to_date >= %(from_date)s
+        AND la.from_date <= %(to_date)s
+        AND la.employee IN %(employees)s
+        GROUP BY la.employee
+        """,
+        {
+            "from_date": start_date,
+            "to_date": end_date,
+            "employees": tuple(employee_ids),
+        },
+        as_dict=True,
+    )
+    lop_by_employee = {row.employee: float(row.lop_days or 0) for row in lwp_rows}
+
+    # Assigned tasks are discovered through Task-linked ToDos, matching the
+    # existing Executive Dashboard convention.
+    user_to_employee = {frappe.db.get_value("Employee", emp, "user_id"): emp for emp in employee_ids}
+    user_ids = [user for user in user_to_employee if user]
+    task_stats = {emp: {"assigned": 0, "completed": 0, "overdue": 0, "completed_on_time": 0} for emp in employee_ids}
+    if user_ids:
+        task_rows = frappe.db.sql(
+            """
+            SELECT DISTINCT td.allocated_to, t.name, t.status, t.exp_end_date
+            FROM `tabToDo` td
+            INNER JOIN `tabTask` t ON td.reference_type = 'Task' AND td.reference_name = t.name
+            WHERE td.allocated_to IN %(users)s
+              AND IFNULL(td.status, 'Open') != 'Cancelled'
+              AND IFNULL(t.is_template, 0) = 0
+              AND IFNULL(t.is_group, 0) = 0
+              AND IFNULL(t.status, '') NOT IN ('Template', 'Cancelled')
+            """,
+            {"users": tuple(user_ids)},
+            as_dict=True,
+        )
+        seen = set()
+        for row in task_rows:
+            emp = user_to_employee.get(row.allocated_to)
+            if not emp:
+                continue
+            key = (emp, row.name)
+            if key in seen:
+                continue
+            seen.add(key)
+            stats = task_stats[emp]
+            stats["assigned"] += 1
+            deadline = getdate(row.exp_end_date) if row.exp_end_date else None
+            if row.status == "Completed":
+                stats["completed"] += 1
+            elif deadline and deadline < end_date:
+                stats["overdue"] += 1
+
+    # Company-wide overdue active projects, counted once per project.
+    project_rows = frappe.get_all(
+        "Project",
+        filters={
+            "is_active": "Yes",
+            "status": ["not in", ["Completed", "Cancelled"]],
+            "expected_end_date": ["<", end_date],
+        },
+        fields=["name", "project_name", "expected_end_date", "status", "company"],
+    )
+    overdue_projects = len(project_rows)
+
+    result = []
+    for emp in employees:
+        a = attendance[emp.name]
+        t = task_stats[emp.name]
+        result.append({
+            "employee": emp.name,
+            "employee_name": emp.employee_name or emp.name,
+            "department": emp.department,
+            "designation": emp.designation,
+            "company": emp.company,
+            "attendance": {
+                **a,
+                "lop_days": round(lop_by_employee.get(emp.name, 0), 2),
+            },
+            "tasks": {
+                **t,
+                "completion_rate": round((t["completed"] / t["assigned"] * 100), 1) if t["assigned"] else 0,
+            },
+        })
+
+    totals = {
+        "employees": len(result),
+        "late_checkins": sum(x["attendance"]["late"] for x in result),
+        "early_checkouts": sum(x["attendance"]["early"] for x in result),
+        "on_time_days": sum(x["attendance"]["on_time"] for x in result),
+        "lop_days": round(sum(x["attendance"]["lop_days"] for x in result), 2),
+        "overdue_tasks": sum(x["tasks"]["overdue"] for x in result),
+        "overdue_projects": overdue_projects,
+    }
+    return {
+        "period": {"from_date": str(start_date), "to_date": str(end_date)},
+        "summary": totals,
+        "employees": result,
+        "overdue_project_list": [
+            {"name": p.name, "project_name": p.project_name, "expected_end_date": str(p.expected_end_date), "status": p.status, "company": p.company}
+            for p in project_rows
+        ],
     }

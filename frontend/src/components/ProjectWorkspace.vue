@@ -502,7 +502,7 @@ import { openDocumentCommentsPopup } from '../utils/documentCommentsPopup'
 // FETCH PROJECT WORKSPACE DATA
 // --------------------------------------------------
 const workspaceResource = createResource({
-    url: '/api/method/one_compliance.one_compliance.api.executive_dashboard.get_associate_project_workspace',
+    url: '/api/method/one_compliance.one_compliance.api.executive_dashboard.get_project_workspace',
     auto: true,
 })
 // Frappe responses may be exposed as either the response's
