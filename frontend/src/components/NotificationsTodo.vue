@@ -206,7 +206,7 @@
                         :id="`todo-${task.id}`"
                         :checked="task.completed"
                         :disabled="task.status === 'Cancelled'"
-                        @change="toggleTask(task)"
+                        @change="toggleTask(task, $event)"
                     />
                 </div>
                 <div class="todo-content">
@@ -678,8 +678,51 @@ function formatDeadline(date) {
 // ==================================================
 // COMPLETE TASK
 // ==================================================
-function toggleTask(task) {
-    task.completed = !task.completed
+// Save the checkbox state as the ToDo status (Open / Closed).
+async function toggleTask(task, event) {
+    const checkbox = event?.target
+    if (task.saving) {
+        if (checkbox) checkbox.checked = task.completed
+        return
+    }
+    const nextStatus = task.completed ? 'Open' : 'Closed'
+    task.saving = true
+    try {
+        const response = await fetch(
+            '/api/method/one_compliance.one_compliance.api.executive_dashboard.update_my_todo_status',
+            {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-Frappe-CSRF-Token': window.frappe.csrf_token,
+                },
+                body: new URLSearchParams({
+                    todo_name: task.id,
+                    status: nextStatus,
+                }),
+            }
+        )
+        if (!response.ok) {
+            throw new Error(`HTTP error: ${response.status}`)
+        }
+        const result = await response.json()
+        if (!result.message?.success) {
+            throw new Error('ToDo status was not updated.')
+        }
+        task.status = result.message.status
+        task.completed = task.status === 'Closed'
+    } catch (error) {
+        console.error('Failed to update ToDo status:', error)
+        // Put the checkbox back to the saved state.
+        if (checkbox) checkbox.checked = task.completed
+        window.frappe?.show_alert?.({
+            message: 'Could not update the task. Please try again.',
+            indicator: 'red',
+        })
+    } finally {
+        task.saving = false
+    }
 }
 // ==================================================
 // EDIT TASK POPUP

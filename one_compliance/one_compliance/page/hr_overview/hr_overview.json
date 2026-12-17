@@ -1,0 +1,14 @@
+{
+    "doctype": "Page",
+    "name": "hr-overview",
+    "page_name": "hr-overview",
+    "module": "One Compliance",
+    "title": "HR Dashboard",
+    "standard": "Yes",
+    "roles": [
+        {"role": "HR Manager"},
+        {"role": "HR User"},
+        {"role": "System Manager"}
+    ],
+    "system_page": 0
+}

@@ -18,7 +18,10 @@ await buildIslands({
             "src/islands/employee_manager_dashboard.js",
 
         "one_compliance.compliance_desk":
-            "src/islands/compliance_desk.js"
+            "src/islands/compliance_desk.js",
+
+        "one_compliance.hr_overview":
+            "src/islands/hr_overview.js"
     },
     production: process.argv.includes("--production"),
     watch: process.argv.includes("--watch")

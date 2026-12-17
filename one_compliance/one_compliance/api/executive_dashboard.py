@@ -1,16 +1,16 @@
 import calendar
 import frappe
+from frappe import _
 from frappe.utils import (
     getdate,
-    get_datetime,
     flt,
     add_days,
+    today,
 )
 from hrms.hr.doctype.employee_checkin.employee_checkin import (
     calculate_working_hours,
     add_log_based_on_employee_field,
 )
-from frappe import _ 
 # ============================================================
 # EMPLOYEE HELPERS
 # ============================================================
@@ -25,17 +25,6 @@ def get_logged_in_employee():
         "Employee",
         {"user_id": user},
         "name",
-    )
-def get_employee_user(employee):
-    """
-    Return the user_id linked to an Employee.
-    """
-    if not employee:
-        return None
-    return frappe.db.get_value(
-        "Employee",
-        employee,
-        "user_id",
     )
 def get_employee_details(employee):
     """
@@ -64,26 +53,6 @@ def get_employee_details(employee):
         "designation": employee_data.designation,
         "avatar": employee_data.image,
     }
-# ============================================================
-# STANDARD WORKING HOURS
-# ============================================================
-def get_standard_working_hours():
-    """
-    Get Standard Working Hours from HR Settings.
-    HR Settings field:
-        standard_working_hours
-    Falls back to 9 hours if the setting is empty.
-    """
-    standard_hours = frappe.db.get_single_value(
-        "HR Settings",
-        "standard_working_hours",
-    )
-    standard_hours = flt(
-        standard_hours
-    )
-    if standard_hours <= 0:
-        standard_hours = 9
-    return standard_hours
 
 def get_weekly_target_hours():
     """
@@ -111,11 +80,11 @@ def get_working_hours(logs):
     if not logs:
         return 0
     try:
-        total_hours, _, _ = calculate_working_hours(
+        total_hours = calculate_working_hours(
             logs,
             "Alternating entries as IN and OUT during the same shift",
             "Every Valid Check-in and Check-out",
-        )
+        )[0]
         return flt(
             total_hours,
             2,
@@ -127,78 +96,12 @@ def get_working_hours(logs):
         )
         return 0
 # ============================================================
-# TIMESHEET AND EFFECTIVE HOURS
-# ============================================================
-def get_timesheet_hour_totals(employee, date):
-    """
-    Return gross Timesheet hours and recorded lag time
-    for submitted Timesheet Detail records on the given date.
-
-    Timesheet Detail.hours is stored in hours.
-    Timesheet Detail.lag_time is a Duration stored in seconds.
-    """
-    if not employee or not date:
-        return {
-            "timesheet_working_hours": 0,
-            "effective_hours": 0,
-        }
-
-    next_date = add_days(date, 1)
-    totals = frappe.db.sql(
-        """
-        SELECT
-            COALESCE(SUM(tsd.hours), 0) AS timesheet_hours,
-            COALESCE(SUM(tsd.lag_time), 0) AS lag_seconds
-        FROM `tabTimesheet` ts
-        INNER JOIN `tabTimesheet Detail` tsd
-            ON tsd.parent = ts.name
-        WHERE
-            ts.employee = %s
-            AND ts.docstatus = 1
-            AND tsd.from_time >= %s
-            AND tsd.from_time < %s
-        """,
-        (
-            employee,
-            f"{date} 00:00:00",
-            f"{next_date} 00:00:00",
-        ),
-        as_dict=True,
-    )
-
-    timesheet_hours = flt(totals[0].timesheet_hours)
-    lag_hours = flt(totals[0].lag_seconds) / 3600
-    effective_hours = max(0, timesheet_hours - lag_hours)
-
-    return {
-        "timesheet_working_hours": flt(timesheet_hours, 2),
-        "effective_hours": flt(effective_hours, 2),
-    }
-
-
-def get_effective_hours(employee, date):
-    """
-    Backward-compatible helper returning Timesheet hours
-    after subtracting recorded lag time.
-    """
-    return get_timesheet_hour_totals(employee, date)["effective_hours"]
-
-
-def get_timesheet_working_hours(employee, date):
-    """
-    Return gross submitted Timesheet hours, before lag deduction.
-    """
-    return get_timesheet_hour_totals(employee, date)["timesheet_working_hours"]
-# ============================================================
 # CHECK-IN DATA
 # ============================================================
 def get_checkin_data(employee, date):
     """
-    Return Employee Checkin records for the given date.
-    Returns:
-        check_in
-        check_out
-        logs
+    Return the first IN and last OUT Employee Checkin
+    times for the given date.
     """
     logs = frappe.db.get_all(
         "Employee Checkin",
@@ -213,7 +116,6 @@ def get_checkin_data(employee, date):
             ],
         },
         fields=[
-            "name",
             "log_type",
             "time",
         ],
@@ -232,7 +134,6 @@ def get_checkin_data(employee, date):
     return {
         "check_in": check_in,
         "check_out": check_out,
-        "logs": logs,
     }
 def get_latest_checkin_log(employee):
     """
@@ -306,63 +207,6 @@ def record_attendance(log_type):
         "time": checkin.time,
     }
 # ============================================================
-# OFFICE DURATION
-# ============================================================
-def get_office_duration(
-    check_in,
-    check_out,
-    current_date,
-):
-    """
-    Calculate office duration.
-    First IN -> Last OUT.
-    If today is still in progress and there is no OUT,
-    use the current time.
-    """
-    if not check_in:
-        return 0
-    try:
-        start_time = get_datetime(
-            check_in
-        )
-        if check_out:
-            end_time = get_datetime(
-                check_out
-            )
-        elif current_date == getdate():
-            end_time = get_datetime()
-        else:
-            return 0
-        duration_seconds = (
-            end_time - start_time
-        ).total_seconds()
-        if duration_seconds <= 0:
-            return 0
-        return flt(
-            duration_seconds / 3600,
-            2,
-        )
-    except Exception:
-        frappe.log_error(
-            frappe.get_traceback(),
-            "Executive Dashboard - Office Duration",
-        )
-        return 0
-# ============================================================
-# REQUIRED HOURS FOR A DAY
-# ============================================================
-def get_required_hours_for_day(date):
-    """
-    Return required working hours for a given date.
-    Monday-Friday:
-        Standard Working Hours
-    Saturday-Sunday:
-        0
-    """
-    if date.weekday() < 5:
-        return get_standard_working_hours()
-    return 0
-# ============================================================
 # 1. MY DAY SUMMARY
 # ============================================================
 @frappe.whitelist()
@@ -373,11 +217,7 @@ def get_my_day_summary(date=None):
     - Employee details
     - Check-in
     - Check-out
-    - Required working hours
-    - Working hours
-    - Effective hours
-    - Productivity
-    - Task completion
+    - Current check-in state
     """
     employee = get_logged_in_employee()
     if not employee:
@@ -400,37 +240,6 @@ def get_my_day_summary(date=None):
     is_checked_in = bool(
         latest_log and latest_log.log_type == "IN"
     )
-    working_hours = get_working_hours(
-        checkin_data["logs"],
-    )
-    timesheet_totals = get_timesheet_hour_totals(
-        employee,
-        date,
-    )
-    effective_hours = timesheet_totals["effective_hours"]
-    timesheet_working_hours = timesheet_totals["timesheet_working_hours"]
-    required_hours = get_required_hours_for_day(
-        date
-    )
-    productivity_percentage = 0
-    if required_hours:
-        # Preserve the existing productivity calculation using gross
-        # Timesheet hours; effective hours are exposed separately.
-        productivity_percentage = (
-            timesheet_working_hours
-            / required_hours
-        ) * 100
-    productivity_percentage = min(
-        100,
-        max(
-            0,
-            productivity_percentage,
-        ),
-    )
-    task_data = get_task_completion(
-        employee,
-        date,
-    )
     return {
         "employee": employee,
         "employee_details": employee_details,
@@ -441,47 +250,7 @@ def get_my_day_summary(date=None):
         "check_out": checkin_data.get(
             "check_out"
         ),
-        "last_log_type": (
-            latest_log.log_type
-            if latest_log
-            else None
-        ),
         "is_checked_in": is_checked_in,
-        "required_hours": flt(
-            required_hours,
-            2,
-        ),
-        "working_hours": flt(
-            working_hours,
-            2,
-        ),
-        "effective_hours": flt(
-            effective_hours,
-            2,
-        ),
-        "timesheet_working_hours": flt(
-            timesheet_working_hours,
-            2,
-        ),
-        "productivity_percentage": flt(
-            productivity_percentage,
-            2,
-        ),
-        "task_completion_percentage": flt(
-            task_data.get(
-                "completion_percentage",
-                0,
-            ),
-            2,
-        ),
-        "total_tasks": task_data.get(
-            "total",
-            0,
-        ),
-        "completed_tasks": task_data.get(
-            "completed",
-            0,
-        ),
     }
 # ============================================================
 # 2. WEEKLY WORKING HOURS ANALYSIS
@@ -493,251 +262,143 @@ def get_weekly_working_hours_analysis():
     Tracking always starts on Monday and includes elapsed days through today.
     The same fixed Compliance Settings weekly target is used for all three
     categories: Employee Check In / Out, Timesheet, and Effective Hours.
-    No weekday/weekend schedule or daily target is assumed.
+
+    The whole week is fetched with two queries (Checkins and Timesheet
+    Details) and grouped by day in Python.
+
+    Timesheet Detail.hours is stored in hours.
+    Timesheet Detail.lag_time is a Duration stored in seconds.
+    Effective hours = Timesheet hours - lag time.
     """
     employee = get_logged_in_employee()
     if not employee:
         return {
             "error": "Employee not found for current user",
-            "week": [],
+            "daily": [],
         }
 
     today = getdate()
     week_start = add_days(today, -today.weekday())
+    week_end_exclusive = add_days(today, 1)
     weekly_target_hours = get_weekly_target_hours()
 
+    # --------------------------------------------------------
+    # CHECKIN LOGS FOR THE WEEK, GROUPED BY DAY
+    # --------------------------------------------------------
+    checkin_logs = frappe.db.get_all(
+        "Employee Checkin",
+        filters={
+            "employee": employee,
+            "time": [
+                "between",
+                [
+                    f"{week_start} 00:00:00",
+                    f"{today} 23:59:59",
+                ],
+            ],
+        },
+        fields=[
+            "log_type",
+            "time",
+        ],
+        order_by="time asc",
+    )
+    logs_by_day = {}
+    for log in checkin_logs:
+        logs_by_day.setdefault(getdate(log.time), []).append(log)
+
+    # --------------------------------------------------------
+    # SUBMITTED TIMESHEET HOURS FOR THE WEEK, GROUPED BY DAY
+    # --------------------------------------------------------
+    timesheet_rows = frappe.db.sql(
+        """
+        SELECT
+            DATE(tsd.from_time) AS log_date,
+            COALESCE(SUM(tsd.hours), 0) AS timesheet_hours,
+            COALESCE(SUM(tsd.lag_time), 0) AS lag_seconds
+        FROM `tabTimesheet` ts
+        INNER JOIN `tabTimesheet Detail` tsd
+            ON tsd.parent = ts.name
+        WHERE
+            ts.employee = %s
+            AND ts.docstatus = 1
+            AND tsd.from_time >= %s
+            AND tsd.from_time < %s
+        GROUP BY DATE(tsd.from_time)
+        """,
+        (
+            employee,
+            f"{week_start} 00:00:00",
+            f"{week_end_exclusive} 00:00:00",
+        ),
+        as_dict=True,
+    )
+    timesheet_by_day = {
+        getdate(row.log_date): row
+        for row in timesheet_rows
+    }
+
+    # --------------------------------------------------------
+    # BUILD DAILY ROWS AND TOTALS
+    # --------------------------------------------------------
     total_working_hours = 0
     total_effective_hours = 0
-    total_office_hours = 0
-    total_break_hours = 0
     total_timesheet_working_hours = 0
     daily_data = []
 
     current_date = week_start
     while current_date <= today:
-        checkin_data = get_checkin_data(employee, current_date)
-        logs = checkin_data.get("logs", [])
-
-        working_hours = get_working_hours(logs)
-
-        timesheet_totals = get_timesheet_hour_totals(employee, current_date)
-        effective_hours = timesheet_totals["effective_hours"]
-        timesheet_working_hours = timesheet_totals["timesheet_working_hours"]
-
-        check_in = checkin_data.get("check_in")
-        check_out = checkin_data.get("check_out")
-        office_hours = get_office_duration(
-            check_in,
-            check_out,
-            current_date,
+        working_hours = get_working_hours(
+            logs_by_day.get(current_date, [])
         )
-        break_hours = max(0, office_hours - working_hours)
+
+        timesheet_row = timesheet_by_day.get(current_date)
+        timesheet_working_hours = flt(
+            timesheet_row.timesheet_hours if timesheet_row else 0
+        )
+        lag_hours = flt(
+            timesheet_row.lag_seconds if timesheet_row else 0
+        ) / 3600
+        effective_hours = max(0, timesheet_working_hours - lag_hours)
+
+        timesheet_working_hours = flt(timesheet_working_hours, 2)
+        effective_hours = flt(effective_hours, 2)
 
         total_working_hours += working_hours
         total_effective_hours += effective_hours
         total_timesheet_working_hours += timesheet_working_hours
-        total_office_hours += office_hours
-        total_break_hours += break_hours
 
         daily_data.append({
             "date": str(current_date),
             "day": current_date.strftime("%a"),
             "working_hours": flt(working_hours, 2),
-            "effective_hours": flt(effective_hours, 2),
-            "timesheet_working_hours": flt(timesheet_working_hours, 2),
-            "office_hours": flt(office_hours, 2),
-            "break_hours": flt(break_hours, 2),
-            "check_in": str(check_in) if check_in else None,
-            "check_out": str(check_out) if check_out else None,
+            "effective_hours": effective_hours,
+            "timesheet_working_hours": timesheet_working_hours,
             "is_today": current_date == today,
         })
         current_date = add_days(current_date, 1)
-
-    attendance_progress = min(
-        100,
-        max(0, (total_working_hours / weekly_target_hours) * 100)
-        if weekly_target_hours else 0,
-    )
-    timesheet_progress = min(
-        100,
-        max(0, (total_timesheet_working_hours / weekly_target_hours) * 100)
-        if weekly_target_hours else 0,
-    )
-    effective_progress = min(
-        100,
-        max(0, (total_effective_hours / weekly_target_hours) * 100)
-        if weekly_target_hours else 0,
-    )
-
-    # Retain the existing overall gap/consistency fields, based on Timesheet.
-    weekly_gap = max(0, weekly_target_hours - total_timesheet_working_hours)
-    weekly_consistency = timesheet_progress
 
     return {
         "employee": employee,
         "week_start": str(week_start),
         "week_end": str(today),
-        "today": str(today),
         "weekly_target_hours": flt(weekly_target_hours, 2),
-        "standard_working_hours": flt(weekly_target_hours, 2),
-        "progress": {
-            "working_hours_percentage": flt(attendance_progress, 2),
-            "timesheet_percentage": flt(timesheet_progress, 2),
-            "effective_hours_percentage": flt(effective_progress, 2),
-        },
         "totals": {
             "working_hours": flt(total_working_hours, 2),
             "effective_hours": flt(total_effective_hours, 2),
             "timesheet_working_hours": flt(total_timesheet_working_hours, 2),
-            "office_hours": flt(total_office_hours, 2),
-            "break_hours": flt(total_break_hours, 2),
-            "required_hours": flt(weekly_target_hours, 2),
-            "gap_hours": flt(weekly_gap, 2),
-            "consistency_percentage": flt(weekly_consistency, 2),
         },
         "daily": daily_data,
     }
 
 # ============================================================
-# 3. TASK COMPLETION
+# 3. TASK DATA
 # ============================================================
-def get_task_completion(
-    employee,
-    date=None,
-):
-    """
-    Return task completion information.
-    """
-    user = get_employee_user(
-        employee
-    )
-    if not user:
-        return {
-            "total": 0,
-            "completed": 0,
-            "completion_percentage": 0,
-        }
-    tasks = frappe.db.sql(
-        """
-        SELECT DISTINCT
-            t.name,
-            t.status
-        FROM `tabTask` t
-        INNER JOIN `tabToDo` td
-            ON td.reference_type = 'Task'
-            AND td.reference_name = t.name
-        WHERE td.allocated_to = %s
-        """,
-        user,
-        as_dict=True,
-    )
-    total = len(tasks)
-    completed = sum(
-        1
-        for task in tasks
-        if task.status == "Completed"
-    )
-    completion_percentage = 0
-    if total:
-        completion_percentage = (
-            completed / total
-        ) * 100
-    completion_percentage = min(
-        100,
-        completion_percentage,
-    )
-    return {
-        "total": total,
-        "completed": completed,
-        "completion_percentage": flt(
-            completion_percentage,
-            2,
-        ),
-    }
-# ============================================================
-# 4. TASK MANAGEMENT
-# ============================================================
-import frappe
-from frappe.utils import getdate, add_days, flt
-# ============================================================
-# TASK MANAGEMENT DASHBOARD
-# ============================================================
-def get_logged_in_employee():
-    """
-    Return the Employee linked to the currently logged-in user.
-    """
-    user = frappe.session.user
-    if not user or user == "Guest":
-        return None
-    return frappe.db.get_value(
-        "Employee",
-        {"user_id": user},
-        "name",
-    )
-def get_employee_user(employee):
-    """
-    Return the user_id linked to an Employee.
-    """
-    if not employee:
-        return None
-    return frappe.db.get_value(
-        "Employee",
-        employee,
-        "user_id",
-    )
-def get_executive_tasks(user):
-    """
-    Return all tasks assigned to the logged-in executive.
-    Assignment is determined through ToDo.allocated_to.
-    """
-    if not user or user == "Guest":
-        return []
-    tasks = frappe.db.sql(
-        """
-        SELECT DISTINCT
-            t.name,
-            t.subject,
-            t.status,
-            t.priority,
-            t.exp_start_date,
-            t.exp_end_date,
-            t.project,
-            p.project_name,
-            p.customer,
-            p.customer_name,
-            t.progress
-        FROM `tabTask` t
-        INNER JOIN `tabToDo` td
-            ON td.reference_type = 'Task'
-            AND td.reference_name = t.name
-        LEFT JOIN `tabProject` p
-            ON p.name = t.project
-        WHERE
-            td.allocated_to = %s
-        ORDER BY
-            CASE
-                WHEN t.status = 'Completed' THEN 1
-                ELSE 0
-            END ASC,
-            CASE
-                WHEN t.priority = 'Urgent' THEN 1
-                WHEN t.priority = 'High' THEN 2
-                WHEN t.priority = 'Medium' THEN 3
-                WHEN t.priority = 'Low' THEN 4
-                ELSE 5
-            END ASC,
-            t.exp_end_date ASC
-        """,
-        user,
-        as_dict=True,
-    )
-    return tasks
 def prepare_task_data(task, today):
     """
-    Convert a Task document into dashboard-friendly data.
+    Convert a Task row into dashboard-friendly data.
     """
     status = task.status or ""
-    priority = task.priority or ""
     start_date = (
         getdate(task.exp_start_date)
         if task.exp_start_date
@@ -749,23 +410,15 @@ def prepare_task_data(task, today):
         else None
     )
     is_completed = status == "Completed"
-    is_cancelled = status == "Cancelled"
     is_pending = (
         not is_completed
-        and not is_cancelled
+        and status != "Cancelled"
     )
-    is_assigned_today = (
-        start_date == today
-    )
-    is_overdue = (
+    if (
         is_pending
         and deadline is not None
         and deadline < today
-    )
-    is_high_priority = (
-        priority in ("High", "Urgent")
-    )
-    if is_overdue:
+    ):
         deadline_state = "Overdue"
     elif deadline == today:
         deadline_state = "Due Today"
@@ -777,7 +430,7 @@ def prepare_task_data(task, today):
         "name": task.name,
         "subject": task.subject or task.name,
         "status": status,
-        "priority": priority,
+        "priority": task.priority or "",
         "start_date": (
             str(start_date)
             if start_date
@@ -799,763 +452,22 @@ def prepare_task_data(task, today):
             2,
         ),
         "is_completed": is_completed,
-        "is_cancelled": is_cancelled,
-        "is_pending": is_pending,
-        "is_assigned_today": is_assigned_today,
-        "is_overdue": is_overdue,
-        "is_high_priority": is_high_priority,
-    }
-def filter_executive_tasks(
-    tasks,
-    filter_name,
-):
-    """
-    Apply dashboard filter to the executive's
-    already-assigned task list.
-    Supported filters:
-    all
-    today
-    pending
-    completed
-    overdue
-    high_priority
-    """
-    if filter_name == "today":
-        return [
-            task
-            for task in tasks
-            if task["is_assigned_today"]
-        ]
-    if filter_name == "pending":
-        return [
-            task
-            for task in tasks
-            if task["is_pending"]
-        ]
-    if filter_name == "completed":
-        return [
-            task
-            for task in tasks
-            if task["is_completed"]
-        ]
-    if filter_name == "overdue":
-        return [
-            task
-            for task in tasks
-            if task["is_overdue"]
-        ]
-    if filter_name == "high_priority":
-        return [
-            task
-            for task in tasks
-            if (
-                task["is_high_priority"]
-                and task["is_pending"]
-            )
-        ]
-    return tasks
-@frappe.whitelist()
-def get_my_tasks(filter_name="all"):
-    """
-    Task Management Dashboard API.
-    Returns tasks assigned to the logged-in executive.
-    Filters:
-        all
-        today
-        pending
-        completed
-        overdue
-        high_priority
-    The task list and summary counts are calculated
-    from the same employee-specific task dataset.
-    """
-    # ========================================================
-    # USER
-    # ========================================================
-    user = frappe.session.user
-    if not user or user == "Guest":
-        return {
-            "error": "User not logged in",
-            "total": 0,
-            "assigned_today": 0,
-            "pending": 0,
-            "completed": 0,
-            "overdue": 0,
-            "high_priority": 0,
-            "active_filter": filter_name,
-            "tasks": [],
-        }
-    # ========================================================
-    # EMPLOYEE
-    # ========================================================
-    employee = get_logged_in_employee()
-    if not employee:
-        return {
-            "error": "Employee not found for current user",
-            "total": 0,
-            "assigned_today": 0,
-            "pending": 0,
-            "completed": 0,
-            "overdue": 0,
-            "high_priority": 0,
-            "active_filter": filter_name,
-            "tasks": [],
-        }
-    # ========================================================
-    # GET ASSIGNED TASKS
-    # ========================================================
-    raw_tasks = get_executive_tasks(user)
-    today = getdate()
-    prepared_tasks = []
-    for task in raw_tasks:
-        prepared_tasks.append(
-            prepare_task_data(
-                task,
-                today,
-            )
-        )
-    # ========================================================
-    # SUMMARY COUNTS
-    # ========================================================
-    total_tasks = len(
-        prepared_tasks
-    )
-    assigned_today = sum(
-        1
-        for task in prepared_tasks
-        if task["is_assigned_today"]
-    )
-    pending_tasks = sum(
-        1
-        for task in prepared_tasks
-        if task["is_pending"]
-    )
-    completed_tasks = sum(
-        1
-        for task in prepared_tasks
-        if task["is_completed"]
-    )
-    overdue_tasks = sum(
-        1
-        for task in prepared_tasks
-        if task["is_overdue"]
-    )
-    high_priority_tasks = sum(
-        1
-        for task in prepared_tasks
-        if (
-            task["is_high_priority"]
-            and task["is_pending"]
-        )
-    )
-    # ========================================================
-    # VALIDATE FILTER
-    # ========================================================
-    valid_filters = {
-        "all",
-        "today",
-        "pending",
-        "completed",
-        "overdue",
-        "high_priority",
-    }
-    if filter_name not in valid_filters:
-        filter_name = "all"
-    # ========================================================
-    # FILTER TASKS
-    # ========================================================
-    filtered_tasks = filter_executive_tasks(
-        prepared_tasks,
-        filter_name,
-    )
-    return {
-        "employee": employee,
-        "user": user,
-        "date": str(today),
-        "active_filter": filter_name,
-        "summary": {
-            "total": total_tasks,
-            "assigned_today": assigned_today,
-            "pending": pending_tasks,
-            "completed": completed_tasks,
-            "overdue": overdue_tasks,
-            "high_priority": high_priority_tasks,
-        },
-        "tasks": filtered_tasks,
-    }
-# ============================================================
-# 5. PROJECT RESPONSIBILITY
-# ============================================================
-@frappe.whitelist()
-def get_project_responsibility():
-    """
-    Return active projects related to the logged-in user.
-    """
-    user = frappe.session.user
-    if not user or user == "Guest":
-        return {
-            "error": "User not logged in",
-            "projects": [],
-        }
-    project_names = frappe.db.sql(
-        """
-        SELECT DISTINCT t.project
-        FROM `tabTask` t
-        WHERE t.project IS NOT NULL
-            AND t.project != ''
-            AND (
-                EXISTS (
-                    SELECT 1 FROM `tabToDo` td
-                    WHERE td.reference_type = 'Task'
-                        AND td.reference_name = t.name
-                        AND td.allocated_to = %s
-                        AND IFNULL(td.status, 'Open') != 'Cancelled'
-                )
-                OR EXISTS (
-                    SELECT 1 FROM `tabDocShare` ds
-                    WHERE ds.share_doctype = 'Task'
-                        AND ds.share_name = t.name
-                        AND ds.user = %s
-                )
-            )
-        """,
-        (user, user),
-        pluck="project",
-    )
-    if not project_names:
-        return {
-            "projects": [],
-        }
-    projects = frappe.db.get_all(
-        "Project",
-        filters={
-            "name": ["in", project_names],
-            "status": [
-                "not in",
-                [
-                    "Completed",
-                    "Cancelled",
-                ],
-            ],
-            "is_active": "Yes",
-        },
-        fields=[
-            "name",
-            "project_name",
-            "customer",
-            "customer_name",
-            "percent_complete",
-            "expected_end_date",
-        ],
-        order_by="modified desc",
-    )
-    result = []
-    for project in projects:
-        pending_tasks = frappe.db.sql(
-            """
-            SELECT
-                t.name,
-                t.subject,
-                t.status,
-                t.exp_end_date,
-                t.priority,
-                t.progress
-            FROM `tabTask` t
-            INNER JOIN `tabToDo` td
-                ON td.reference_type = 'Task'
-                AND td.reference_name = t.name
-            WHERE td.allocated_to = %s
-                AND t.project = %s
-                AND t.status NOT IN (
-                    'Completed',
-                    'Cancelled'
-                )
-            ORDER BY
-                t.exp_end_date ASC
-            """,
-            (
-                user,
-                project.name,
-            ),
-            as_dict=True,
-        )
-        pending_count = len(
-            pending_tasks
-        )
-        if not pending_count:
-            continue
-        next_deadline = None
-        for task in pending_tasks:
-            if not task.exp_end_date:
-                continue
-            task_deadline = getdate(
-                task.exp_end_date
-            )
-            if (
-                next_deadline is None
-                or task_deadline < next_deadline
-            ):
-                next_deadline = task_deadline
-        result.append(
-            {
-                "project": project.name,
-                "project_name": project.project_name,
-                "customer": project.customer,
-                "customer_name": project.customer_name,
-                "pending_tasks": pending_count,
-                "next_deadline": (
-                    str(next_deadline)
-                    if next_deadline
-                    else None
-                ),
-                "progress": flt(
-                    project.percent_complete or 0,
-                    2,
-                ),
-            }
-        )
-    return {
-        "projects": result,
-    }
-# ============================================================
-# 6. ACTION REQUIRED
-# ============================================================
-@frappe.whitelist()
-def get_action_required():
-    """
-    Return tasks requiring attention.
-    Categories:
-    - Overdue
-    - Due Today
-    - Upcoming - next 7 days
-    """
-    user = frappe.session.user
-    if not user or user == "Guest":
-        return {
-            "error": "User not logged in",
-            "overdue": [],
-            "due_today": [],
-            "upcoming": [],
-        }
-    tasks = frappe.db.sql(
-        """
-        SELECT DISTINCT
-            t.name,
-            t.subject,
-            t.status,
-            t.priority,
-            t.exp_start_date,
-            t.exp_end_date,
-            t.project,
-            p.project_name,
-            p.customer,
-            p.customer_name
-        FROM `tabTask` t
-        INNER JOIN `tabToDo` td
-            ON td.reference_type = 'Task'
-            AND td.reference_name = t.name
-        LEFT JOIN `tabProject` p
-            ON p.name = t.project
-        WHERE td.allocated_to = %s
-            AND t.status NOT IN (
-                'Completed',
-                'Cancelled'
-            )
-            AND t.exp_end_date IS NOT NULL
-        ORDER BY
-            t.exp_end_date ASC
-        """,
-        user,
-        as_dict=True,
-    )
-    today = getdate()
-    upcoming_date = add_days(
-        today,
-        7,
-    )
-    overdue = []
-    due_today = []
-    upcoming = []
-    for task in tasks:
-        deadline = getdate(
-            task.exp_end_date
-        )
-        task_data = {
-            "name": task.name,
-            "subject": task.subject,
-            "status": task.status,
-            "priority": task.priority,
-            "start_date": (
-                str(task.exp_start_date)
-                if task.exp_start_date
-                else None
-            ),
-            "deadline": str(deadline),
-            "project": task.project,
-            "project_name": task.project_name,
-            "customer": task.customer,
-            "customer_name": task.customer_name,
-        }
-        if deadline < today:
-            overdue.append(
-                task_data
-            )
-        elif deadline == today:
-            due_today.append(
-                task_data
-            )
-        elif deadline <= upcoming_date:
-            upcoming.append(
-                task_data
-            )
-    return {
-        "overdue": overdue,
-        "due_today": due_today,
-        "upcoming": upcoming,
-        "total": (
-            len(overdue)
-            + len(due_today)
-            + len(upcoming)
-        ),
-    }
-# ============================================================
-# 7. CAPABILITY / PERFORMANCE
-# ============================================================
-@frappe.whitelist()
-def get_capability_performance():
-    """
-    Return performance metrics for the logged-in employee.
-    """
-    user = frappe.session.user
-    if not user or user == "Guest":
-        return {
-            "error": "User not logged in",
-        }
-    employee = get_logged_in_employee()
-    if not employee:
-        return {
-            "error": "Employee not found for current user",
-        }
-    tasks = frappe.db.sql(
-        """
-        SELECT DISTINCT
-            t.name,
-            t.status,
-            t.exp_end_date
-        FROM `tabTask` t
-        INNER JOIN `tabToDo` td
-            ON td.reference_type = 'Task'
-            AND td.reference_name = t.name
-        WHERE td.allocated_to = %s
-        """,
-        user,
-        as_dict=True,
-    )
-    total_tasks = len(tasks)
-    completed_tasks = sum(
-        1
-        for task in tasks
-        if task.status == "Completed"
-    )
-    task_completion = 0
-    if total_tasks:
-        task_completion = (
-            completed_tasks / total_tasks
-        ) * 100
-    task_completion = min(
-        100,
-        task_completion,
-    )
-    today = getdate()
-    completed_with_deadline = 0
-    completed_on_time = 0
-    overdue_tasks = 0
-    for task in tasks:
-        if not task.exp_end_date:
-            continue
-        deadline = getdate(
-            task.exp_end_date
-        )
-        if task.status == "Completed":
-            completed_with_deadline += 1
-            completed_on_time += 1
-        elif deadline < today:
-            overdue_tasks += 1
-    deadline_adherence = 0
-    if completed_with_deadline:
-        deadline_adherence = (
-            completed_on_time
-            / completed_with_deadline
-        ) * 100
-    elif completed_tasks:
-        deadline_adherence = 100
-    deadline_adherence = min(
-        100,
-        deadline_adherence,
-    )
-    checkin_data = get_checkin_data(
-        employee,
-        today,
-    )
-    working_hours = get_working_hours(
-        checkin_data["logs"],
-    )
-    timesheet_totals = get_timesheet_hour_totals(
-        employee,
-        today,
-    )
-    effective_hours = timesheet_totals["effective_hours"]
-    timesheet_working_hours = timesheet_totals["timesheet_working_hours"]
-    required_hours = get_required_hours_for_day(
-        today
-    )
-    working_hours_percentage = 0
-    if required_hours:
-        working_hours_percentage = (
-            working_hours
-            / required_hours
-        ) * 100
-    working_hours_percentage = min(
-        100,
-        working_hours_percentage,
-    )
-    productivity = 0
-    if required_hours:
-        productivity = (
-            timesheet_working_hours
-            / required_hours
-        ) * 100
-    productivity = min(
-        100,
-        productivity,
-    )
-    improvement_focus = []
-    if task_completion < 70:
-        improvement_focus.append(
-            "Improve task completion by closing pending responsibilities."
-        )
-    if productivity < 70:
-        improvement_focus.append(
-            "Increase focused working time to improve productivity."
-        )
-    if deadline_adherence < 80:
-        improvement_focus.append(
-            "Reduce overdue tasks and improve deadline adherence."
-        )
-    if overdue_tasks > 0:
-        improvement_focus.append(
-            f"Focus on {overdue_tasks} overdue "
-            f"{'task' if overdue_tasks == 1 else 'tasks'}."
-        )
-    if not improvement_focus:
-        improvement_focus.append(
-            "Performance is on track. Continue maintaining consistency."
-        )
-    return {
-        "employee": employee,
-        "metrics": {
-            "task_completion": flt(
-                task_completion,
-                2,
-            ),
-            "productivity": flt(
-                productivity,
-                2,
-            ),
-            "deadline_adherence": flt(
-                deadline_adherence,
-                2,
-            ),
-            "working_hours": flt(
-                working_hours_percentage,
-                2,
-            ),
-        },
-        "details": {
-            "total_tasks": total_tasks,
-            "completed_tasks": completed_tasks,
-            "working_hours": flt(
-                working_hours,
-                2,
-            ),
-            "effective_hours": flt(
-                effective_hours,
-                2,
-            ),
-            "timesheet_working_hours": flt(
-                timesheet_working_hours,
-                2,
-            ),
-            "required_hours": flt(
-                required_hours,
-                2,
-            ),
-            "overdue_tasks": overdue_tasks,
-        },
-        "improvement_focus": improvement_focus,
-    }
-# ============================================================
-# 8. ACTIONS REQUIRING ATTENTION
-# ============================================================
-@frappe.whitelist()
-def get_actions_requiring_attention():
-    """
-    Return tasks requiring immediate attention.
-    Includes:
-    - Overdue
-    - Due Today
-    - High Priority
-    """
-    user = frappe.session.user
-    if not user or user == "Guest":
-        return {
-            "error": "User not logged in",
-            "total": 0,
-            "overdue": 0,
-            "due_today": 0,
-            "high_priority": 0,
-            "tasks": [],
-        }
-    tasks = frappe.db.sql(
-        """
-        SELECT DISTINCT
-            t.name,
-            t.subject,
-            t.status,
-            t.priority,
-            t.exp_start_date,
-            t.exp_end_date,
-            t.project
-        FROM `tabTask` t
-        INNER JOIN `tabToDo` td
-            ON td.reference_type = 'Task'
-            AND td.reference_name = t.name
-        WHERE td.allocated_to = %s
-            AND t.status NOT IN (
-                'Completed',
-                'Cancelled'
-            )
-            AND (
-                t.exp_end_date IS NOT NULL
-                OR t.priority IN (
-                    'High',
-                    'Urgent'
-                )
-            )
-        ORDER BY
-            t.exp_end_date ASC
-        """,
-        user,
-        as_dict=True,
-    )
-    today = getdate()
-    overdue = 0
-    due_today = 0
-    high_priority = 0
-    result = []
-    for task in tasks:
-        due_date = (
-            getdate(
-                task.exp_end_date
-            )
-            if task.exp_end_date
-            else None
-        )
-        is_overdue = (
-            due_date is not None
-            and due_date < today
-        )
-        is_due_today = (
-            due_date is not None
-            and due_date == today
-        )
-        is_high_priority = (
-            task.priority
-            in (
-                "High",
-                "Urgent",
-            )
-        )
-        if is_overdue:
-            overdue += 1
-        if is_due_today:
-            due_today += 1
-        if is_high_priority:
-            high_priority += 1
-        if not (
-            is_overdue
-            or is_due_today
-            or is_high_priority
-        ):
-            continue
-        if is_overdue:
-            attention_type = "Overdue"
-        elif is_due_today:
-            attention_type = "Due Today"
-        elif task.priority == "Urgent":
-            attention_type = "Urgent"
-        else:
-            attention_type = "High Priority"
-        result.append(
-            {
-                "name": task.name,
-                "subject": task.subject,
-                "status": task.status,
-                "priority": task.priority,
-                "project": task.project,
-                "due_date": (
-                    str(due_date)
-                    if due_date
-                    else None
-                ),
-                "attention_type": attention_type,
-            }
-        )
-    return {
-        "total": len(result),
-        "overdue": overdue,
-        "due_today": due_today,
-        "high_priority": high_priority,
-        "tasks": result,
     }
 
-
-
-
-
-@frappe.whitelist()
-def get_project_status_cards():
+# ============================================================
+# 4. PROJECT STATUS CARDS AND WORKSPACE
+# ============================================================
+def get_assigned_projects(user):
     """
-    Return project statistics for the Employee Executive Dashboard.
-    Total Projects:
-        Projects where is_active = Yes, excluding Cancelled projects.
-    Assigned Projects:
-        Projects containing at least one non-template, non-group,
-        non-cancelled Task assigned to the logged-in user through
-        a Task-linked ToDo.
+    Return active, non-cancelled Projects containing at least one
+    non-template, non-group, non-cancelled Task assigned to the user
+    through a Task-linked ToDo or shared with the user via DocShare.
+
     Progress:
         Completed eligible Tasks / Total eligible Tasks * 100.
     Completed Tasks remain eligible for project assignment detection,
     so projects do not disappear when the employee completes their work.
     """
-    user = frappe.session.user
-    if not user or user == "Guest":
-        frappe.throw("Please log in to view project information.")
-    if not frappe.has_permission("Project", "read"):
-        frappe.throw("You do not have permission to view projects.")
-    # --------------------------------------------------------
-    # TOTAL ORGANIZATION PROJECTS
-    # --------------------------------------------------------
-    total_projects = frappe.db.count(
-        "Project",
-        filters={
-            "is_active": "Yes",
-            "status": ["!=", "Cancelled"],
-        },
-    )
-    # --------------------------------------------------------
-    # PROJECTS ASSIGNED THROUGH TASK-LINKED TODOS
-    # --------------------------------------------------------
     projects = frappe.db.sql(
         """
         SELECT
@@ -1625,9 +537,6 @@ def get_project_status_cards():
         (user, user),
         as_dict=True,
     )
-    # --------------------------------------------------------
-    # CALCULATE WHOLE-PROJECT PROGRESS
-    # --------------------------------------------------------
     result = []
     for project in projects:
         total_tasks = int(project.total_tasks or 0)
@@ -1655,55 +564,50 @@ def get_project_status_cards():
                 working_or_completed_tasks
             ),
         })
-    return {
-        "total_projects": total_projects,
-        "assigned_projects_count": len(result),
-        "projects": result,
-    }
+    return result
+
 @frappe.whitelist()
-def get_associate_project_workspace():
+def get_project_status_cards():
     """
-    Return the logged-in user's My Projects and Team Projects,
-    together with all eligible Tasks belonging to each project set.
-
-    My Projects retains the existing Task-assignment selection from
-    get_project_status_cards().
-
-    Team Projects contains active, non-cancelled Projects whose
-    project_supervisor is the logged-in User.
+    Return project statistics for the Employee Dashboards.
+    Total Projects:
+        Projects where is_active = Yes, excluding Cancelled projects.
+    Assigned Projects:
+        See get_assigned_projects().
     """
     user = frappe.session.user
     if not user or user == "Guest":
         frappe.throw("Please log in to view project information.")
-
-    # --------------------------------------------------------
-    # 1. GET THE TWO PROJECT SETS INDEPENDENTLY
-    # --------------------------------------------------------
-    # Keep the existing My Projects selection unchanged.
-    project_summary = get_project_status_cards()
-    assigned_projects = project_summary.get("projects", [])
-
-    # Team Projects are selected directly through the verified
-    # Project.project_supervisor Link field (options: User).
-    team_projects = frappe.db.get_all(
+    if not frappe.has_permission("Project", "read"):
+        frappe.throw("You do not have permission to view projects.")
+    total_projects = frappe.db.count(
         "Project",
         filters={
-            "project_supervisor": user,
             "is_active": "Yes",
             "status": ["!=", "Cancelled"],
         },
-        fields=["name"],
-        order_by="modified desc",
     )
+    projects = get_assigned_projects(user)
+    return {
+        "total_projects": total_projects,
+        "assigned_projects_count": len(projects),
+        "projects": projects,
+    }
+def build_project_workspace(assigned_projects, team_project_names=()):
+    """
+    Build the Projects + Tasks workspace payload.
 
+    assigned_projects:
+        Rows from get_assigned_projects(). Returned as `projects`.
+    team_project_names:
+        Optional Project names returned as `team_projects`
+        (used by the Associate dashboard only).
+    """
     my_project_names = [
         project["name"]
         for project in assigned_projects
     ]
-    team_project_names = [
-        project.name
-        for project in team_projects
-    ]
+    team_project_names = list(team_project_names or [])
 
     # Fetch the union once. A Project may legitimately appear in
     # both tabs if the user is both assigned to it and its supervisor.
@@ -1735,6 +639,7 @@ def get_associate_project_workspace():
             "expected_end_date",
             "status",
             "is_active",
+            "creation",
         ],
     )
     project_details_by_name = {
@@ -1840,34 +745,42 @@ def get_associate_project_workspace():
                 task_assignees.append(shared_user_name)
             project_assignees[row.project].add(shared_user_name)
 
+    def build_project(project, progress, total_tasks, completed_tasks):
+        return {
+            "name": project.name,
+            "project_name": project.project_name,
+            "customer": project.customer,
+            "customer_name": project.customer_name,
+            "expected_end_date": project.expected_end_date,
+            "creation": project.creation,
+            "status": project.status,
+            "is_active": project.is_active,
+            "progress": progress,
+            "total_tasks": total_tasks,
+            "completed_tasks": completed_tasks,
+            "assignees": sorted(project_assignees[project.name]),
+            "tasks": tasks_by_project[project.name],
+        }
+
     # --------------------------------------------------------
     # 5. BUILD MY PROJECTS RESPONSE
     # --------------------------------------------------------
     my_projects_result = []
 
     for summary in assigned_projects:
-        project_name = summary["name"]
-        project = project_details_by_name.get(project_name)
+        project = project_details_by_name.get(summary["name"])
         if not project:
             continue
 
-        my_projects_result.append({
-            "name": project.name,
-            "project_name": project.project_name,
-            "customer": project.customer,
-            "customer_name": project.customer_name,
-            "expected_end_date": project.expected_end_date,
-            "status": project.status,
-            "is_active": project.is_active,
-            "progress": summary.get("progress", 0),
-            "total_tasks": summary.get("total_tasks", 0),
-            "completed_tasks": summary.get("completed_tasks", 0),
-            "assignees": sorted(project_assignees[project_name]),
-            "tasks": tasks_by_project[project_name],
-        })
+        my_projects_result.append(build_project(
+            project,
+            summary.get("progress", 0),
+            summary.get("total_tasks", 0),
+            summary.get("completed_tasks", 0),
+        ))
 
     # --------------------------------------------------------
-    # 6. BUILD TEAM PROJECTS RESPONSE
+    # 6. BUILD TEAM PROJECTS RESPONSE (ASSOCIATE ONLY)
     # --------------------------------------------------------
     team_projects_result = []
 
@@ -1889,20 +802,12 @@ def get_associate_project_workspace():
             else 0
         )
 
-        team_projects_result.append({
-            "name": project.name,
-            "project_name": project.project_name,
-            "customer": project.customer,
-            "customer_name": project.customer_name,
-            "expected_end_date": project.expected_end_date,
-            "status": project.status,
-            "is_active": project.is_active,
-            "progress": progress,
-            "total_tasks": total_tasks,
-            "completed_tasks": completed_tasks,
-            "assignees": sorted(project_assignees[project_name]),
-            "tasks": project_tasks,
-        })
+        team_projects_result.append(build_project(
+            project,
+            progress,
+            total_tasks,
+            completed_tasks,
+        ))
 
     return {
         "total_projects": len(my_projects_result),
@@ -1911,6 +816,237 @@ def get_associate_project_workspace():
         "team_projects": team_projects_result,
     }
 
+
+@frappe.whitelist()
+def get_project_workspace():
+    """
+    Return the logged-in user's My Projects together with all
+    eligible Tasks of each project.
+    Used by the Executive and Manager dashboards.
+    The Associate dashboard uses
+    associate_dashboard.get_associate_project_workspace().
+    """
+    user = frappe.session.user
+    if not user or user == "Guest":
+        frappe.throw("Please log in to view project information.")
+    if not frappe.has_permission("Project", "read"):
+        frappe.throw("You do not have permission to view projects.")
+
+    return build_project_workspace(
+        get_assigned_projects(user),
+    )
+
+# ============================================================
+# MY PERFORMANCE (Executive and Associate status cards)
+# ============================================================
+@frappe.whitelist()
+def get_my_performance(from_date=None, to_date=None):
+    """Return performance KPIs for the Employee linked to the logged-in user.
+
+    Attendance is based on submitted HRMS Attendance records. LOP is based on
+    approved Leave Applications whose Leave Type is marked LWP. Task ownership
+    follows Task-linked ToDos allocated to the logged-in user. Overdue projects
+    are limited to overdue active projects linked to those assigned Tasks.
+
+    This endpoint never falls back to company-wide figures when the current
+    user has no linked Employee record.
+    """
+    user = frappe.session.user
+    if not user or user == "Guest":
+        frappe.throw("Please log in to view your performance.", frappe.PermissionError)
+
+    end_date = getdate(to_date or today())
+    if from_date:
+        start_date = getdate(from_date)
+    else:
+        fy_year = end_date.year if end_date.month >= 4 else end_date.year - 1
+        start_date = getdate(f"{fy_year}-04-01")
+
+    if start_date > end_date:
+        frappe.throw("From Date cannot be later than To Date.")
+
+    employee = frappe.db.get_value(
+        "Employee",
+        {"user_id": user, "status": "Active"},
+        ["name", "employee_name", "department", "designation", "company"],
+        as_dict=True,
+    )
+
+    if not employee:
+        frappe.throw(
+            "No active Employee record is linked to your user account. "
+            "Please contact your administrator."
+        )
+
+    employee_id = employee.name
+
+    # Submitted Attendance records carry HRMS' evaluated late/early flags.
+    attendance_rows = frappe.get_all(
+        "Attendance",
+        filters={
+            "employee": employee_id,
+            "attendance_date": ["between", [start_date, end_date]],
+            "docstatus": 1,
+        },
+        fields=["attendance_date", "status", "late_entry", "early_exit"],
+    )
+
+    attendance = {
+        "present": 0,
+        "late": 0,
+        "early": 0,
+        "on_time": 0,
+        "absent": 0,
+    }
+
+    for row in attendance_rows:
+        status = (row.status or "").strip()
+        if status == "Present":
+            attendance["present"] += 1
+            if row.late_entry:
+                attendance["late"] += 1
+            if row.early_exit:
+                attendance["early"] += 1
+            # Early checkout is tracked separately from late check-in.
+            if not row.late_entry:
+                attendance["on_time"] += 1
+        elif status == "Absent":
+            attendance["absent"] += 1
+
+    # Approved LWP applications; total_leave_days respects HRMS half-day logic.
+    lwp_rows = frappe.db.sql(
+        """
+        SELECT SUM(IFNULL(la.total_leave_days, 0)) AS lop_days
+        FROM `tabLeave Application` la
+        INNER JOIN `tabLeave Type` lt ON lt.name = la.leave_type
+        WHERE la.docstatus = 1
+          AND la.status = 'Approved'
+          AND IFNULL(lt.is_lwp, 0) = 1
+          AND la.to_date >= %s
+          AND la.from_date <= %s
+          AND la.employee = %s
+        """,
+        (start_date, end_date, employee_id),
+        as_dict=True,
+    )
+    lop_days = float(lwp_rows[0].lop_days or 0) if lwp_rows else 0
+
+    # Only Task-linked ToDos allocated to the current user establish ownership.
+    task_rows = frappe.db.sql(
+        """
+        SELECT DISTINCT
+            t.name,
+            t.status,
+            t.exp_end_date,
+            t.completed_on,
+            t.project
+        FROM `tabToDo` td
+        INNER JOIN `tabTask` t
+            ON td.reference_type = 'Task'
+            AND td.reference_name = t.name
+        WHERE td.allocated_to = %s
+          AND IFNULL(td.status, 'Open') != 'Cancelled'
+          AND IFNULL(t.is_template, 0) = 0
+          AND IFNULL(t.is_group, 0) = 0
+          AND IFNULL(t.status, '') NOT IN ('Template', 'Cancelled')
+        """,
+        (user,),
+        as_dict=True,
+    )
+
+    task_stats = {
+        "assigned": 0,
+        "completed": 0,
+        "overdue": 0,
+        "pending_overdue": 0,
+        "completed_on_time": 0,
+    }
+    assigned_project_ids = set()
+
+    for row in task_rows:
+        task_stats["assigned"] += 1
+        if row.project:
+            assigned_project_ids.add(row.project)
+
+        deadline = getdate(row.exp_end_date) if row.exp_end_date else None
+        completed_date = getdate(row.completed_on) if row.completed_on else None
+
+        if row.status == "Completed":
+            task_stats["completed"] += 1
+            if deadline and completed_date and completed_date <= deadline:
+                task_stats["completed_on_time"] += 1
+
+        # Overdue includes late-completed and still-pending tasks.
+        if deadline and deadline < end_date:
+            if row.status == "Completed":
+                if completed_date and completed_date > deadline:
+                    task_stats["overdue"] += 1
+            else:
+                task_stats["overdue"] += 1
+                task_stats["pending_overdue"] += 1
+
+    # Only overdue projects linked to this user's assigned Tasks are included.
+    project_rows = []
+    if assigned_project_ids:
+        project_rows = frappe.get_all(
+            "Project",
+            filters={
+                "name": ["in", list(assigned_project_ids)],
+                "is_active": "Yes",
+                "status": ["not in", ["Completed", "Cancelled"]],
+                "expected_end_date": ["<", end_date],
+            },
+            fields=["name", "project_name", "expected_end_date", "status", "company"],
+            order_by="expected_end_date asc",
+        )
+
+    employee_result = {
+        "employee": employee_id,
+        "employee_name": employee.employee_name or employee_id,
+        "department": employee.department,
+        "designation": employee.designation,
+        "company": employee.company,
+        "attendance": {
+            **attendance,
+            "lop_days": round(lop_days, 2),
+        },
+        "tasks": {
+            **task_stats,
+            "completion_rate": round(
+                task_stats["completed"] / task_stats["assigned"] * 100, 1
+            ) if task_stats["assigned"] else 0,
+        },
+    }
+
+    summary = {
+        "employees": 1,
+        "late_checkins": attendance["late"],
+        "early_checkouts": attendance["early"],
+        "on_time_days": attendance["on_time"],
+        "lop_days": round(lop_days, 2),
+        "overdue_tasks": task_stats["overdue"],
+        "pending_overdue_tasks": task_stats["pending_overdue"],
+        "overdue_projects": len(project_rows),
+    }
+
+    return {
+        "period": {
+            "from_date": str(start_date),
+            "to_date": str(end_date),
+        },
+        "summary": summary,
+        "employees": [employee_result],
+        "overdue_project_list": [
+            {
+                "name": project.name,
+                "project_name": project.project_name,
+                "expected_end_date": str(project.expected_end_date),
+                "status": project.status,
+                "company": project.company,
+            }
+            for project in project_rows
+        ],
+    }
 
 # ============================================================
 # EMPLOYEE NOTIFICATIONS

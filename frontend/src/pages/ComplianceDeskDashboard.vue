@@ -771,6 +771,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Badge, Button, Icon, call } from 'frappe-ui'
 import AttentionPanel from '../components/compliance_desk/AttentionPanel.vue'
+import { openSalesOrderQuickEntry } from '../utils/salesOrderQuickEntry'
 
 const frappe = window.frappe
 const API = 'one_compliance.one_compliance.api.compliance_desk'
@@ -1269,6 +1270,14 @@ function openForm(doctype, name) {
 }
 
 function newDoc(doctype) {
+    // Sales Order opens a quick entry popup; it can hand over to the full form.
+    if (doctype === 'Sales Order') {
+        openSalesOrderQuickEntry({
+            company: company.value,
+            onSaved: () => loadDesk(),
+        })
+        return
+    }
     frappe.new_doc(doctype)
 }
 

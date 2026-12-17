@@ -514,7 +514,7 @@ const performanceToDate = ref(performanceTodayString)
 const performanceAdvancedFrom = ref(performanceFromDate.value)
 const performanceAdvancedTo = ref(performanceToDate.value)
 const performanceResource = createResource({
-    url: '/api/method/one_compliance.one_compliance.api.manager_performance.get_my_performance',
+    url: '/api/method/one_compliance.one_compliance.api.executive_dashboard.get_my_performance',
     auto: false,
 })
 
