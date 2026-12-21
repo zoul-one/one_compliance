@@ -13,9 +13,8 @@ required_apps = ["frappe/erpnext", "frappe/hrms"]
 add_to_apps_screen = [
     {
         "name": app_name,
-        "logo": "/assets/one_compliance/images/one-compliance-logo.svg",
-        "title": "Employee Executive Dashboard",
-        "route": "/app/employee-executive-dashboard",
+        "title": "One Compliance",
+        "route": "/desk/one-compliance",
         "sequence_id": 40,
     }
 ]

@@ -1,16 +1,14 @@
-
 import frappe
 
 APP = "one_compliance"
 PARENT = "One Compliance"
-LOGO = "/assets/one_compliance/images/one-compliance-logo.svg"
 
 PARENT_ICON = {
     "icon_type": "App",
     "link_type": "External",
     "link_to": None,
     "link": None,
-    "logo_url": LOGO,
+    "logo_url": None,
     "parent_icon": None,
 }
 

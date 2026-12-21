@@ -1,9 +1,4 @@
-// Open One Compliance dashboard desktop icons in the same tab.
-//
-// Frappe v16 turns every "External" desktop icon link into a full URL and
-// gives it target="_blank" (desktop_icons.bundle.js get_route / icon render),
-// so our dashboard icons would open a new tab. For our own pages only, this
-// cancels that and routes inside the desk instead.
+
 (function () {
     const SAME_TAB_PAGES = [
         "employee-executive-dashboard",
