@@ -7,13 +7,27 @@ app_description = "Frappe app to facilitate operations in Compliances and Tasks"
 app_email = "sales@zoul.one"
 app_license = "MIT"
 required_apps = ["frappe/erpnext", "frappe/hrms"]
+# Desk Apps Screen
+# ----------------
 
+add_to_apps_screen = [
+    {
+        "name": app_name,
+        "logo": "/assets/one_compliance/images/one-compliance-logo.svg",
+        "title": "Employee Executive Dashboard",
+        "route": "/app/employee-executive-dashboard",
+        "sequence_id": 40,
+    }
+]
 # Includes in <head>
 # ------------------
 
 # include js, css files in header of desk.html
 app_include_css = "/assets/one_compliance/css/one_compliance.css"
-app_include_js = "/assets/one_compliance/js/one_compliance.js"
+app_include_js = [
+    "/assets/one_compliance/js/one_compliance.js",
+    "/assets/one_compliance/js/desktop_same_tab.js",
+]
 
 # include js, css files in header of web template
 # web_include_css = "/assets/one_compliance/css/one_compliance.css"
@@ -31,18 +45,18 @@ app_include_js = "/assets/one_compliance/js/one_compliance.js"
 
 # include js in doctype views
 doctype_js = {
-	"Project Template" : "public/js/project_template.js",
-	"Customer" : "public/js/customer.js",
-	"Project": "public/js/project.js",
-	"Task": "public/js/task.js",
-	"Department": "public/js/department.js",
-	"Lead":"public/js/lead.js",
-	"Opportunity":"public/js/opportunity.js",
-	"Sales Invoice":"public/js/sales_invoice.js",
-	"Sales Order":"public/js/sales_order.js",
-	"Company" : "public/js/company.js",
-	"Event":"public/js/event.js",
-	"Timesheet": "public/js/timesheet.js",
+"Project Template" : "public/js/project_template.js",
+"Customer" : "public/js/customer.js",
+"Project": "public/js/project.js",
+"Task": "public/js/task.js",
+"Department": "public/js/department.js",
+"Lead":"public/js/lead.js",
+"Opportunity":"public/js/opportunity.js",
+"Sales Invoice":"public/js/sales_invoice.js",
+"Sales Order":"public/js/sales_order.js",
+"Company" : "public/js/company.js",
+"Event":"public/js/event.js",
+"Timesheet": "public/js/timesheet.js",
 }
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
@@ -82,7 +96,10 @@ after_install = "one_compliance.install.after_install"
 
 before_uninstall = "one_compliance.install.before_uninstall"
 
-after_migrate = "one_compliance.setup.after_migrate"
+after_migrate = [
+    "one_compliance.setup.after_migrate",
+    "one_compliance.one_compliance.desktop_icons.ensure_desktop_icons",
+]
 
 extend_bootinfo = [
     "one_compliance.one_compliance.island.extend_bootinfo",
@@ -105,8 +122,8 @@ extend_bootinfo = [
 # Permissions evaluated in scripted ways
 
 permission_query_conditions = {
-	"Project": "one_compliance.one_compliance.doc_events.project.get_permission_query_conditions",
-	"Task": "one_compliance.one_compliance.doc_events.task.get_permission_query_conditions",
+"Project": "one_compliance.one_compliance.doc_events.project.get_permission_query_conditions",
+"Task": "one_compliance.one_compliance.doc_events.task.get_permission_query_conditions",
 }
 #
 # has_permission = {
@@ -118,7 +135,7 @@ permission_query_conditions = {
 # Override standard doctype classes
 
 override_doctype_class = {
-	"Task": "one_compliance.one_compliance.doc_events.task.CustomTask"
+"Task": "one_compliance.one_compliance.doc_events.task.CustomTask"
 }
 
 # extend (not override) so hrms' EmployeeProject override keeps working
@@ -129,86 +146,86 @@ extend_doctype_class = {"Project": "one_compliance.one_compliance.doc_events.pro
 # Hook on document methods and events
 
 doc_events = {
-	'Project Template':{
-		'after_insert': 'one_compliance.one_compliance.doc_events.project_template.update_project_template',
-		'on_trash': 'one_compliance.one_compliance.doc_events.project_template.on_trash',
-		'validate': 'one_compliance.one_compliance.doc_events.project_template.validate',
-	},
-	'Task':{
-		'on_update':[
-			'one_compliance.one_compliance.doc_events.task.task_on_update',
-			'one_compliance.one_compliance.doc_events.task.make_sales_invoice',
-			'one_compliance.one_compliance.doc_events.task.subtask_on_update',
-			'one_compliance.one_compliance.doc_events.task.on_task_update',
-			'one_compliance.one_compliance.doc_events.task.enable_customer_on_task_completion'
-		],
-		'validate':[
-			'one_compliance.one_compliance.doc_events.task.append_users_to_project',
-			'one_compliance.one_compliance.doc_events.task.set_task_status_to_hold',
-		],
-		'autoname': 'one_compliance.one_compliance.doc_events.task.autoname',
-		'after_insert':'one_compliance.one_compliance.doc_events.task.set_task_readiness_flow_on_creation',
-	},
-	'Project':{
-		'validate': 'one_compliance.one_compliance.doc_events.project.validate',
-		'on_update': 'one_compliance.one_compliance.doc_events.project.project_on_update',
-		'after_insert': 'one_compliance.one_compliance.doc_events.project.after_insert',
-	},
-	'Customer':{
-		'on_update':[
-			'one_compliance.one_compliance.doc_events.customer.customer_on_update',
-			'one_compliance.one_compliance.doc_events.customer.create_project_from_customer',
-			'one_compliance.one_compliance.doctype.compliance_agreement.compliance_agreement.update_status_on_customer_change'
-		],
-		'before_save':[
-			'one_compliance.one_compliance.doc_events.customer.create_task_from_opportunity',
-			'one_compliance.one_compliance.doc_events.customer.set_expiry_dates'
-		],
-		'after_insert': [
-			'one_compliance.one_compliance.doc_events.oppotunity.set_opportunity_converted',
-			'one_compliance.one_compliance.doc_events.customer.create_aml_task'
-		],	
-		'before_insert': 'one_compliance.one_compliance.doc_events.customer.disable_customer_on_creation',
-		'validate': 'one_compliance.one_compliance.doc_events.customer.validate_commission_type'
-	},
-	'Sales Invoice':{
-		'on_submit': 'one_compliance.one_compliance.doc_events.sales_invoice.sales_invoice_on_submit',
-		'validate': 'one_compliance.one_compliance.doc_events.sales_invoice.validate',
-	},
-	'Opportunity':{
-		'after_save':'one_compliance.one_compliance.doc_events.oppotunity.make_engagement_letter',
-		'after_insert': 'one_compliance.one_compliance.doc_events.oppotunity.create_opportunity_todos',
-	},
-	'Sales Order':{
-		'on_submit':'one_compliance.one_compliance.doc_events.sales_order.create_project_on_submit',
-		'on_cancel': 'one_compliance.one_compliance.doc_events.sales_order.so_on_cancel_custom',
-		'on_update_after_submit': 'one_compliance.one_compliance.doc_events.sales_order.so_on_update_after_submit',
-		'validate': 'one_compliance.one_compliance.doc_events.sales_order.set_compliance_fields'
-	},
-	'Payment Entry':{
-		'on_submit': [
-			'one_compliance.one_compliance.doc_events.payment_entry.payment_entry_on_submit',
-			'one_compliance.one_compliance.doc_events.payment_entry.update_commission_status_from_payment'
-		],
-		'on_cancel': 'one_compliance.one_compliance.doc_events.payment_entry.update_commission_status_from_payment'
-	},
-	'ToDo':{
-		'before_insert':[
-			'one_compliance.one_compliance.doc_events.todo.set_company_and_related_fields',
-		]
-	},
-	'Timesheet': {
-		'validate': 'one_compliance.one_compliance.doc_events.timesheet.calculate_total_lag_hours',
-		'on_update': 'one_compliance.one_compliance.doc_events.timesheet.check_lag_and_notify',
-	},
-	"Purchase Invoice": {
-		"on_change": "one_compliance.one_compliance.doc_events.purchase_invoice.update_sales_order",
-		"on_submit": "one_compliance.one_compliance.doc_events.purchase_invoice.update_commission_status_in_customer",
-		"on_cancel": "one_compliance.one_compliance.doc_events.purchase_invoice.update_commission_status_in_customer",
-	},
-	"Job Opening": {
-		"after_insert": "one_compliance.one_compliance.doc_events.job_opening.generate_qr_for_job"
-	},
+'Project Template':{
+	'after_insert': 'one_compliance.one_compliance.doc_events.project_template.update_project_template',
+	'on_trash': 'one_compliance.one_compliance.doc_events.project_template.on_trash',
+	'validate': 'one_compliance.one_compliance.doc_events.project_template.validate',
+},
+'Task':{
+	'on_update':[
+		'one_compliance.one_compliance.doc_events.task.task_on_update',
+		'one_compliance.one_compliance.doc_events.task.make_sales_invoice',
+		'one_compliance.one_compliance.doc_events.task.subtask_on_update',
+		'one_compliance.one_compliance.doc_events.task.on_task_update',
+		'one_compliance.one_compliance.doc_events.task.enable_customer_on_task_completion'
+	],
+	'validate':[
+		'one_compliance.one_compliance.doc_events.task.append_users_to_project',
+		'one_compliance.one_compliance.doc_events.task.set_task_status_to_hold',
+	],
+	'autoname': 'one_compliance.one_compliance.doc_events.task.autoname',
+	'after_insert':'one_compliance.one_compliance.doc_events.task.set_task_readiness_flow_on_creation',
+},
+'Project':{
+	'validate': 'one_compliance.one_compliance.doc_events.project.validate',
+	'on_update': 'one_compliance.one_compliance.doc_events.project.project_on_update',
+	'after_insert': 'one_compliance.one_compliance.doc_events.project.after_insert',
+},
+'Customer':{
+	'on_update':[
+		'one_compliance.one_compliance.doc_events.customer.customer_on_update',
+		'one_compliance.one_compliance.doc_events.customer.create_project_from_customer',
+		'one_compliance.one_compliance.doctype.compliance_agreement.compliance_agreement.update_status_on_customer_change'
+	],
+	'before_save':[
+		'one_compliance.one_compliance.doc_events.customer.create_task_from_opportunity',
+		'one_compliance.one_compliance.doc_events.customer.set_expiry_dates'
+	],
+	'after_insert': [
+		'one_compliance.one_compliance.doc_events.oppotunity.set_opportunity_converted',
+		'one_compliance.one_compliance.doc_events.customer.create_aml_task'
+	],	
+	'before_insert': 'one_compliance.one_compliance.doc_events.customer.disable_customer_on_creation',
+	'validate': 'one_compliance.one_compliance.doc_events.customer.validate_commission_type'
+},
+'Sales Invoice':{
+	'on_submit': 'one_compliance.one_compliance.doc_events.sales_invoice.sales_invoice_on_submit',
+	'validate': 'one_compliance.one_compliance.doc_events.sales_invoice.validate',
+},
+'Opportunity':{
+	'after_save':'one_compliance.one_compliance.doc_events.oppotunity.make_engagement_letter',
+	'after_insert': 'one_compliance.one_compliance.doc_events.oppotunity.create_opportunity_todos',
+},
+'Sales Order':{
+	'on_submit':'one_compliance.one_compliance.doc_events.sales_order.create_project_on_submit',
+	'on_cancel': 'one_compliance.one_compliance.doc_events.sales_order.so_on_cancel_custom',
+	'on_update_after_submit': 'one_compliance.one_compliance.doc_events.sales_order.so_on_update_after_submit',
+	'validate': 'one_compliance.one_compliance.doc_events.sales_order.set_compliance_fields'
+},
+'Payment Entry':{
+	'on_submit': [
+		'one_compliance.one_compliance.doc_events.payment_entry.payment_entry_on_submit',
+		'one_compliance.one_compliance.doc_events.payment_entry.update_commission_status_from_payment'
+	],
+	'on_cancel': 'one_compliance.one_compliance.doc_events.payment_entry.update_commission_status_from_payment'
+},
+'ToDo':{
+	'before_insert':[
+		'one_compliance.one_compliance.doc_events.todo.set_company_and_related_fields',
+	]
+},
+'Timesheet': {
+	'validate': 'one_compliance.one_compliance.doc_events.timesheet.calculate_total_lag_hours',
+	'on_update': 'one_compliance.one_compliance.doc_events.timesheet.check_lag_and_notify',
+},
+"Purchase Invoice": {
+	"on_change": "one_compliance.one_compliance.doc_events.purchase_invoice.update_sales_order",
+	"on_submit": "one_compliance.one_compliance.doc_events.purchase_invoice.update_commission_status_in_customer",
+	"on_cancel": "one_compliance.one_compliance.doc_events.purchase_invoice.update_commission_status_in_customer",
+},
+"Job Opening": {
+	"after_insert": "one_compliance.one_compliance.doc_events.job_opening.generate_qr_for_job"
+},
 }	
 
 # Scheduled Tasks
@@ -218,31 +235,31 @@ scheduler_events = {
 # "all": [
 # "one_compliance.tasks.hourly"
 # ],
-	"daily": [
-		'one_compliance.one_compliance.utils.task_daily_sheduler',
-		'one_compliance.one_compliance.doctype.compliance_agreement.compliance_agreement.change_agreement_status_scheduler',
-		'one_compliance.one_compliance.doc_events.customer.create_project_from_customer_scheduler',
-		'one_compliance.one_compliance.utils.notification_for_digital_signature_expiry',
-		'one_compliance.one_compliance.utils.project_overdue_notification',
-		'one_compliance.one_compliance.doc_events.project.set_status_to_overdue',
-		'one_compliance.one_compliance.doctype.compliance_sub_category.compliance_sub_category.send_repeat_notif',
-		'one_compliance.one_compliance.doc_events.sales_order.create_opportunity',
-		'one_compliance.one_compliance.doc_events.task.set_tasks_as_overdue',
-		'one_compliance.one_compliance.doctype.compliance_agreement.compliance_agreement.create_sales_orders_from_compliance_agreements',
-		'one_compliance.one_compliance.doctype.compliance_agreement.compliance_agreement.create_future_one_time_projects',
-	],
+"daily": [
+	'one_compliance.one_compliance.utils.task_daily_sheduler',
+	'one_compliance.one_compliance.doctype.compliance_agreement.compliance_agreement.change_agreement_status_scheduler',
+	'one_compliance.one_compliance.doc_events.customer.create_project_from_customer_scheduler',
+	'one_compliance.one_compliance.utils.notification_for_digital_signature_expiry',
+	'one_compliance.one_compliance.utils.project_overdue_notification',
+	'one_compliance.one_compliance.doc_events.project.set_status_to_overdue',
+	'one_compliance.one_compliance.doctype.compliance_sub_category.compliance_sub_category.send_repeat_notif',
+	'one_compliance.one_compliance.doc_events.sales_order.create_opportunity',
+	'one_compliance.one_compliance.doc_events.task.set_tasks_as_overdue',
+	'one_compliance.one_compliance.doctype.compliance_agreement.compliance_agreement.create_sales_orders_from_compliance_agreements',
+	'one_compliance.one_compliance.doctype.compliance_agreement.compliance_agreement.create_future_one_time_projects',
+],
 #	"hourly": [
 #		"one_compliance.tasks.hourly"
 #	],
-	# "weekly": [
-	#
-	# ],
-	# "monthly": [
-	#
-	# ],
-	"cron": {
-		"0 6 * * *": ["one_compliance.one_compliance.doctype.compliance_sub_category.compliance_sub_category.create_renewal_opportunities"]
-	}
+# "weekly": [
+#
+# ],
+# "monthly": [
+#
+# ],
+"cron": {
+	"0 6 * * *": ["one_compliance.one_compliance.doctype.compliance_sub_category.compliance_sub_category.create_renewal_opportunities"]
+}
 }
 
 # Testing
@@ -254,19 +271,19 @@ scheduler_events = {
 # ------------------------------
 #
 override_whitelisted_methods = {
-	"frappe.desk.form.assign_to.add": "one_compliance.one_compliance.utils.add_custom",
-	# per-user progress for One Compliance Onboarding (other onboardings pass through)
-	"frappe.desk.desktop.get_desktop_page": "one_compliance.one_compliance.api.onboarding.get_desktop_page",
-	"frappe.desk.desktop.update_onboarding_step": "one_compliance.one_compliance.api.onboarding.update_onboarding_step",
-	"frappe.desk.doctype.onboarding_step.onboarding_step.get_onboarding_steps": "one_compliance.one_compliance.api.onboarding.get_onboarding_steps",
+"frappe.desk.form.assign_to.add": "one_compliance.one_compliance.utils.add_custom",
+# per-user progress for One Compliance Onboarding (other onboardings pass through)
+"frappe.desk.desktop.get_desktop_page": "one_compliance.one_compliance.api.onboarding.get_desktop_page",
+"frappe.desk.desktop.update_onboarding_step": "one_compliance.one_compliance.api.onboarding.update_onboarding_step",
+"frappe.desk.doctype.onboarding_step.onboarding_step.get_onboarding_steps": "one_compliance.one_compliance.api.onboarding.get_onboarding_steps",
 }
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
 # along with any modifications made in other Frappe apps
 override_doctype_dashboards = {
-	"Item": "one_compliance.one_compliance.doc_events.item_dashboard.get_data",
-	"Project": "one_compliance.one_compliance.doc_events.project_dashboard.get_data"
+"Item": "one_compliance.one_compliance.doc_events.item_dashboard.get_data",
+"Project": "one_compliance.one_compliance.doc_events.project_dashboard.get_data"
 }
 
 # exempt linked doctypes from being automatically cancelled
@@ -310,12 +327,12 @@ override_doctype_dashboards = {
 #	"one_compliance.auth.validate"
 # ]
 fixtures = [
-	{
-		"dt": "Custom HTML Block",
-		"filters": [
-			["name", "in", ["Employee Management", "Employee Management"]]
-		]
-	},
+{
+	"dt": "Custom HTML Block",
+	"filters": [
+		["name", "in", ["Employee Management", "Employee Management"]]
+	]
+},
     {
         "dt": "Custom HTML Block",
         "filters": [
