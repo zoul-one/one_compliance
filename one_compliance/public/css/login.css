@@ -1,0 +1,165 @@
+/* One Compliance look for the login page. Loaded only by www/login.html. */
+
+@font-face {
+	font-family: "Plus Jakarta Sans";
+	src: url("/assets/one_compliance/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+	font-weight: 200 800;
+	font-display: swap;
+}
+
+:root {
+	--oc-green: #1b693f;
+	--oc-ink: #0f2a1e;
+	--oc-mint: #3fb57a;
+	--oc-soft: #bfe8cf;
+}
+
+/* Frappe centres the page in a container. This layout fills the window. */
+body .page-content-wrapper {
+	min-height: 0;
+	padding: 0;
+}
+
+.page-content-wrapper .container,
+.page-content-wrapper .page_content {
+	max-width: none;
+	margin: 0;
+	padding: 0;
+}
+
+.oc-login {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	min-height: 100vh;
+	min-height: 100svh;
+}
+
+.oc-brand {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 40px;
+	background-color: var(--oc-green);
+	color: #fff;
+}
+
+.oc-lockup {
+	display: flex;
+	align-items: center;
+	gap: 0.55em;
+	font-family: "Plus Jakarta Sans", sans-serif;
+	font-size: clamp(30px, 3.6vw, 52px);
+	font-weight: 500;
+	line-height: 1;
+	letter-spacing: -0.03em;
+	color: var(--oc-soft);
+}
+
+.oc-lockup svg {
+	width: 1.6em;
+	height: 1.6em;
+	flex-shrink: 0;
+}
+
+.oc-lockup b {
+	font-weight: 800;
+	color: #fff;
+}
+
+.oc-tagline {
+	margin: 28px 0 0;
+	font-family: "Plus Jakarta Sans", sans-serif;
+	font-size: 17px;
+	text-align: center;
+	text-wrap: balance;
+	color: #fff;
+}
+
+.oc-form {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 24px;
+}
+
+.oc-form > div {
+	width: 100%;
+	max-width: 400px;
+}
+
+/* The brand panel already shows the logo */
+.oc-form .app-logo {
+	display: none;
+}
+
+.oc-form .page-card-head h4 {
+	font-family: "Plus Jakarta Sans", sans-serif;
+	font-size: 26px;
+	letter-spacing: -0.02em;
+}
+
+.oc-form .page-card .page-card-body input.form-control {
+	height: 40px;
+	padding: 8px 12px;
+	font-size: 16px;
+}
+
+.oc-form .page-card .page-card-body .password-field input.form-control {
+	padding-right: 38px;
+}
+
+.oc-form .page-card .page-card-body input.form-control:focus {
+	border-color: var(--oc-green);
+	box-shadow: 0 0 0 2px var(--oc-soft);
+}
+
+.oc-form .page-card-actions .es-button {
+	height: 40px;
+	font-size: 15px;
+}
+
+.oc-form .es-button[data-variant="solid"]:not(:disabled) {
+	background-color: var(--oc-green);
+	color: #fff;
+}
+
+.oc-form .es-button[data-variant="solid"]:not(:disabled):hover {
+	background-color: var(--oc-ink);
+}
+
+.oc-form a:focus-visible,
+.oc-form button:focus-visible {
+	outline: 2px solid var(--oc-mint);
+	outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+	.oc-login {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto 1fr;
+	}
+
+	.oc-brand {
+		padding: 28px 24px;
+	}
+
+	.oc-lockup {
+		font-size: 26px;
+	}
+
+	.oc-tagline {
+		margin-top: 14px;
+		font-size: 14px;
+	}
+
+	.oc-form {
+		align-items: flex-start;
+		padding: 16px 0;
+	}
+
+	.oc-form .page-card {
+		min-height: 0;
+		padding: 24px;
+	}
+}

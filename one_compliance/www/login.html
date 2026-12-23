@@ -1,0 +1,25 @@
+{% extends "frappe/www/login.html" %}
+
+{% block head_include %}
+{{ super() }}
+<link rel="stylesheet" href="/assets/one_compliance/css/login.css?v=1">
+{% endblock %}
+
+{% block page_content %}
+<div class="oc-login">
+	<div class="oc-brand">
+		<div class="oc-lockup">
+			<svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
+				<path fill="#fff" d="M46 .16A50 50 0 1 0 99.84 54H83.97A34.2 34.2 0 1 1 46 16.03z"/>
+				<path fill="#3fb57a" d="M54 0h46v46H84.2V15.8H54z"/>
+				<path stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" d="M31.7 50.7 43.8 63.1 67 37.4"/>
+			</svg>
+			<span><b>One</b>Compliance</span>
+		</div>
+		<p class="oc-tagline">{{ _("Recurring compliance, automated") }} · {{ _("by Zoul Technologies") }}</p>
+	</div>
+	<div class="oc-form">
+		{{ super() }}
+	</div>
+</div>
+{% endblock %}
