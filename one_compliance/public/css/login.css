@@ -56,6 +56,11 @@ body .page-content-wrapper {
 	color: var(--oc-soft);
 }
 
+.oc-lockup:hover {
+	color: var(--oc-soft);
+	text-decoration: none;
+}
+
 .oc-lockup svg {
 	width: 1.6em;
 	height: 1.6em;
@@ -128,6 +133,7 @@ body .page-content-wrapper {
 	background-color: var(--oc-ink);
 }
 
+.oc-lockup:focus-visible,
 .oc-form a:focus-visible,
 .oc-form button:focus-visible {
 	outline: 2px solid var(--oc-mint);
