@@ -7,3 +7,4 @@ one_compliance.patches.v15.so_workflow_cancel_state 2024-08-28test1
 one_compliance.patches.v15.task_payment_table 2026-01-29test1
 one_compliance.patches.v15.sync_item_defaults 2026-03-06
 one_compliance.patches.v15.set_existing_projects_is_billable 2026-07-17
+one_compliance.patches.v16.remove_old_dashboard_workspaces 2026-12-24

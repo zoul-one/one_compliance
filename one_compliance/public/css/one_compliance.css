@@ -66,3 +66,13 @@
 		transform: rotate(360deg);
 	}
 }
+/* Desk popup: let One Compliance dashboard labels wrap to 2 lines instead of "Associate D..." */
+a.desktop-icon:has(img[src*="/one_compliance/images/desk-icons/"]) .icon-caption,
+a.desktop-icon:has(img[src*="/one_compliance/images/desk-icons/"]) .icon-title {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    text-align: center;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}

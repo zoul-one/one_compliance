@@ -14,7 +14,8 @@ add_to_apps_screen = [
     {
         "name": app_name,
         "title": "One Compliance",
-        "route": "/desk/one-compliance",
+        "logo": "/assets/one_compliance/images/one-compliance-logo.svg?v=6",
+        "route": "/desk/one-compliance/compliance-desk-dashboard",
         "sequence_id": 40,
     }
 ]
@@ -325,36 +326,3 @@ override_doctype_dashboards = {
 # auth_hooks = [
 #	"one_compliance.auth.validate"
 # ]
-fixtures = [
-{
-	"dt": "Custom HTML Block",
-	"filters": [
-		["name", "in", ["Employee Management", "Employee Management"]]
-	]
-},
-    {
-        "dt": "Custom HTML Block",
-        "filters": [
-            [
-                "name",
-                "in",
-                [
-                    "Work Overview",
-                    "Weekly Working Hours",
-                    "Assigned Task Details",
-                    "Capability & Performance",
-                ],
-            ]
-        ],
-    },
-    {
-        "dt": "Workspace",
-        "filters": [
-            [
-                "name",
-                "=",
-                "Executive Dashboard",
-            ]
-        ],
-    },
-]
