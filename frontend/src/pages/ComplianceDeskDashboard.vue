@@ -4,7 +4,7 @@
         <header class="desk-header">
             <div class="desk-title">
                 <span class="title-icon">
-                    <Icon name="lucide-shield-check" />
+                    <img :src="DESK_ICON" alt="" />
                 </span>
                 <div>
                     <h2>Compliance Desk</h2>
@@ -775,6 +775,8 @@ import { openSalesOrderQuickEntry } from '../utils/salesOrderQuickEntry'
 
 const frappe = window.frappe
 const API = 'one_compliance.one_compliance.api.compliance_desk'
+// Served by Frappe, not bundled: a bound :src keeps Vite from trying to import it.
+const DESK_ICON = '/assets/one_compliance/images/desk-icons/compliance-desk.svg'
 
 // frappe-ui's `call` always POSTs and only adds the CSRF header when
 // `window.csrf_token` exists. Desk keeps the token in `frappe.csrf_token`, so
@@ -1364,16 +1366,13 @@ loadDesk()
     justify-content: center;
     width: 40px;
     height: 40px;
-    border-radius: 6px;
-    background: #eff6ff;
-    border: 1px solid #dbeafe;
-    color: #2563eb;
+    flex-shrink: 0;
 }
 
-.title-icon :deep(span),
-.title-icon :deep(svg) {
-    width: 22px;
-    height: 22px;
+.title-icon img {
+    width: 40px;
+    height: 40px;
+    display: block;
 }
 
 .desk-actions {
