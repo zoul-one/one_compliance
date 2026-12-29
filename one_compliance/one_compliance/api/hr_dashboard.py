@@ -2,22 +2,14 @@ from datetime import datetime, timedelta
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, add_months, get_datetime, getdate, today
+from frappe.utils import add_days, add_months, date_diff, flt, get_datetime, getdate, today
 from hrms.hr.doctype.employee_checkin.employee_checkin import calculate_working_hours
-
-from one_compliance.one_compliance.api.executive_dashboard import get_weekly_target_hours
 
 HR_ROLES = {"HR Manager", "HR User", "System Manager"}
 
-DAY_MAP = {
-    "Monday": 0,
-    "Tuesday": 1,
-    "Wednesday": 2,
-    "Thursday": 3,
-    "Friday": 4,
-    "Saturday": 5,
-    "Sunday": 6,
-}
+DEFAULT_DAILY_TARGET = 8
+# Used only for an employee with no Holiday List (own or company's): Monday-Friday.
+FALLBACK_WORKING_WEEKDAYS = {0, 1, 2, 3, 4}
 
 WORKING_HOURS_TYPE = "Alternating entries as IN and OUT during the same shift"
 WORKING_HOURS_LOGS = "Every Valid Check-in and Check-out"
@@ -42,6 +34,37 @@ def _worked_hours(logs):
         return 0
     hours = calculate_working_hours(logs, WORKING_HOURS_TYPE, WORKING_HOURS_LOGS)[0]
     return round(hours or 0, 2)
+
+
+def _late_checkins(checkins):
+    """
+    IN check-ins that came after shift start + late entry grace period.
+    Shift: active Shift Assignment first, then the Employee's default shift.
+    Employees without a shift are skipped. Yields (checkin, checkin_datetime).
+    """
+    shifts = _shift_map(list({c.employee for c in checkins}))
+    shift_types = {
+        row.name: row
+        for row in frappe.get_all(
+            "Shift Type",
+            filters={"name": ["in", list(set(shifts.values())) or [""]]},
+            fields=["name", "start_time", "late_entry_grace_period"],
+        )
+    }
+
+    for checkin in checkins:
+        shift = shift_types.get(shifts.get(checkin.employee))
+        if not shift or shift.start_time is None:
+            continue
+
+        checkin_dt = get_datetime(checkin.time)
+        shift_start = datetime.combine(checkin_dt.date(), datetime.min.time()) + shift.start_time
+        allowed_time = shift_start + timedelta(
+            minutes=shift.late_entry_grace_period or 0,
+            seconds=1,
+        )
+        if checkin_dt > allowed_time:
+            yield checkin, checkin_dt
 
 
 def _group_logs_by_employee(logs):
@@ -136,28 +159,30 @@ def get_hr_dashboard_data():
     ]
 
     # --------------------------------------------------------
-    # LATE TODAY: IN logs with a late check-in reason
+    # LATE TODAY: first IN after shift start + grace period
     # --------------------------------------------------------
-    late_logs = frappe.get_all(
+    in_logs = frappe.get_all(
         "Employee Checkin",
         filters={
             "log_type": "IN",
             "time": ["between", [day_start, day_end]],
-            "reason_for_late_checkin": ["is", "set"],
         },
-        fields=["name", "employee", "employee_name", "time", "reason_for_late_checkin"],
+        fields=["name", "employee", "employee_name", "time"],
         order_by="time asc",
     )
-    late = {}
-    for log in late_logs:
-        late.setdefault(log.employee, {
+    first_in = {}
+    for log in in_logs:
+        first_in.setdefault(log.employee, log)
+
+    late_rows = [
+        {
             "name": log.name,
             "employee": log.employee,
             "employee_name": log.employee_name,
             "time": log.time,
-            "reason": log.reason_for_late_checkin,
-        })
-    late_rows = list(late.values())
+        }
+        for log, _dt in _late_checkins(list(first_in.values()))
+    ]
 
     # --------------------------------------------------------
     # REQUEST LISTS (latest first, cancelled skipped)
@@ -243,113 +268,178 @@ def set_leave_application_status(leave_application, status):
 # ============================================================
 # 2. PENDING WORK HOURS OF PREVIOUS WEEK
 # ============================================================
-def get_week_range(reference_date):
+def get_daily_target_hours():
+    """Daily working hours target from Compliance Settings (default 8)."""
+    value = frappe.db.get_single_value("Compliance Settings", "daily_working_hours_target")
+    return flt(value) or DEFAULT_DAILY_TARGET
+
+
+def get_previous_week():
+    """Monday to Sunday of last week. Days off come from the Holiday List, not from here."""
+    current = getdate(today())
+    week_start = add_days(current, -current.weekday() - 7)
+    return week_start, add_days(week_start, 6)
+
+
+def _holiday_dates(holiday_lists, week_start, week_end):
+    """{holiday_list: set of dates} for public holidays and weekly offs in the week."""
+    dates = {name: set() for name in holiday_lists}
+    if not holiday_lists:
+        return dates
+    for row in frappe.get_all(
+        "Holiday",
+        filters={
+            "parent": ["in", list(holiday_lists)],
+            "parenttype": "Holiday List",
+            "holiday_date": ["between", [week_start, week_end]],
+        },
+        fields=["parent", "holiday_date"],
+    ):
+        dates[row.parent].add(getdate(row.holiday_date))
+    return dates
+
+
+def _leave_days(employees, week_start, week_end):
     """
-    Start and end of the week from Leave Policy Settings start/end day.
-    Falls back to Monday-Friday when the settings are empty.
+    {employee: {date: days}} from approved, submitted Leave Applications
+    overlapping the week. A half day counts 0.5.
     """
-    start_day = frappe.db.get_single_value("Leave Policy Settings", "start_day")
-    end_day = frappe.db.get_single_value("Leave Policy Settings", "end_day")
-
-    start_idx = DAY_MAP.get(start_day, 0)
-    end_idx = DAY_MAP.get(end_day, 4)
-
-    reference_date = getdate(reference_date)
-    start_date = add_days(reference_date, -((reference_date.weekday() - start_idx) % 7))
-    end_date = add_days(start_date, (end_idx - start_idx) % 7)
-    return start_date, end_date
-
-
-def get_previous_week_range():
-    """Previous week's start/end and the Saturday right after it."""
-    current_start, current_end = get_week_range(getdate())
-    previous_start = add_days(current_start, -7)
-    previous_end = add_days(current_end, -7)
-    saturday = add_days(previous_end, 1)
-    return previous_start, previous_end, saturday
+    result = {}
+    for leave in frappe.get_all(
+        "Leave Application",
+        filters={
+            "employee": ["in", employees or [""]],
+            "status": "Approved",
+            "docstatus": 1,
+            "from_date": ["<=", week_end],
+            "to_date": [">=", week_start],
+        },
+        fields=["employee", "from_date", "to_date", "half_day", "half_day_date"],
+    ):
+        start = max(getdate(leave.from_date), week_start)
+        end = min(getdate(leave.to_date), week_end)
+        half_day_date = getdate(leave.half_day_date) if leave.half_day_date else None
+        days = result.setdefault(leave.employee, {})
+        for offset in range(date_diff(end, start) + 1):
+            day = add_days(start, offset)
+            is_half = leave.half_day and (
+                half_day_date == day or (not half_day_date and leave.from_date == leave.to_date)
+            )
+            days[day] = max(days.get(day, 0), 0.5 if is_half else 1)
+    return result
 
 
 @frappe.whitelist()
 def get_previous_week_hours():
     """
-    Employees who had pending hours last week, and whether the Saturday
-    after it covered them: COMPLETED, PARTIAL or NOT_WORKED.
-    Same rules as cpas get_saturday_completion_dashboard.
+    Employees who worked less than their own target last week (Monday-Sunday).
 
-    The weekly target comes from Compliance Settings (weekly_target_hours),
-    the same value the employee dashboards use.
+    Target = working days x daily target (Compliance Settings), where working
+    days leave out the employee's holidays and weekly offs (their Holiday List,
+    else the company's), days before joining, and approved leave (half day =
+    half a day). Worked hours come from Employee Checkins on working days
+    only; hours on holidays and weekly offs don't count.
     """
     _check_access()
 
-    week_start, week_end, saturday = get_previous_week_range()
-    required_hours = get_weekly_target_hours()
+    week_start, week_end = get_previous_week()
+    daily_target = get_daily_target_hours()
 
     employees = frappe.get_all(
         "Employee",
         filters={"status": "Active"},
-        fields=["name", "employee_name", "department", "image"],
+        fields=["name", "employee_name", "department", "image", "company", "holiday_list", "date_of_joining"],
         order_by="employee_name asc",
     )
+    employee_ids = [emp.name for emp in employees]
+
+    company_lists = {
+        row.name: row.default_holiday_list
+        for row in frappe.get_all("Company", fields=["name", "default_holiday_list"])
+    }
+    holiday_list_of = {
+        emp.name: emp.holiday_list or company_lists.get(emp.company)
+        for emp in employees
+    }
+    holidays = _holiday_dates(
+        {name for name in holiday_list_of.values() if name},
+        week_start,
+        week_end,
+    )
+    leaves = _leave_days(employee_ids, week_start, week_end)
 
     week_logs = _group_logs_by_employee(frappe.get_all(
         "Employee Checkin",
-        filters={"time": ["between", [f"{week_start} 00:00:00", f"{week_end} 23:59:59"]]},
-        fields=["employee", "log_type", "time"],
-        order_by="time asc",
-    ))
-    saturday_logs = _group_logs_by_employee(frappe.get_all(
-        "Employee Checkin",
-        filters={"time": ["between", list(_day_bounds(saturday))]},
+        filters={
+            "employee": ["in", employee_ids or [""]],
+            "time": ["between", [f"{week_start} 00:00:00", f"{week_end} 23:59:59"]],
+        },
         fields=["employee", "log_type", "time"],
         order_by="time asc",
     ))
 
-    summary = {"completed": 0, "partial": 0, "not_worked": 0}
+    week_days = [add_days(week_start, offset) for offset in range(7)]
+    summary = {"no_hours": 0, "below_target": 0, "total_short_hours": 0}
     details = []
 
     for emp in employees:
-        try:
-            worked = _worked_hours(week_logs.get(emp.name))
-            pending = round(max(required_hours - worked, 0), 2)
-            if pending <= 0:
-                continue
+        holiday_list = holiday_list_of.get(emp.name)
+        joined = getdate(emp.date_of_joining) if emp.date_of_joining else None
 
-            saturday_hours = _worked_hours(saturday_logs.get(emp.name))
-        except Exception:
-            frappe.log_error(frappe.get_traceback(), f"HR Dashboard - Pending Hours ({emp.name})")
+        if holiday_list:
+            off_days = holidays.get(holiday_list, set())
+            working = [d for d in week_days if d not in off_days]
+        else:
+            working = [d for d in week_days if d.weekday() in FALLBACK_WORKING_WEEKDAYS]
+        if joined:
+            working = [d for d in working if d >= joined]
+
+        employee_leaves = leaves.get(emp.name, {})
+        leave_days = sum(employee_leaves.get(d, 0) for d in working)
+        target = round((len(working) - leave_days) * daily_target, 2)
+        if target <= 0:
             continue
 
-        if saturday_hours >= pending:
-            status = "COMPLETED"
-            summary["completed"] += 1
-        elif saturday_hours > 0:
-            status = "PARTIAL"
-            summary["partial"] += 1
-        else:
-            status = "NOT_WORKED"
-            summary["not_worked"] += 1
+        # Only hours on working days count: work on holidays and weekly offs is ignored.
+        working_set = set(working)
+        logs = [log for log in week_logs.get(emp.name, []) if getdate(log.time) in working_set]
+
+        try:
+            worked = _worked_hours(logs)
+        except Exception:
+            frappe.log_error(
+                title=f"HR Dashboard - Pending Hours ({emp.name})",
+                message=frappe.get_traceback(),
+            )
+            continue
+
+        short = round(target - worked, 2)
+        if short <= 0:
+            continue
+
+        status = "NO_HOURS" if worked <= 0 else "BELOW_TARGET"
+        summary["no_hours" if status == "NO_HOURS" else "below_target"] += 1
+        summary["total_short_hours"] = round(summary["total_short_hours"] + short, 2)
 
         details.append({
             "employee": emp.name,
             "employee_name": emp.employee_name,
             "department": emp.department,
             "image": emp.image,
-            "required_hours": required_hours,
+            "working_days": len(working),
+            "leave_days": leave_days,
+            "target_hours": target,
             "worked_hours": worked,
-            "pending_hours": pending,
-            "saturday_hours": saturday_hours,
+            "short_hours": short,
             "status": status,
+            "no_holiday_list": not holiday_list,
         })
 
-    details.sort(key=lambda row: -row["pending_hours"])
+    details.sort(key=lambda row: -row["short_hours"])
 
     return {
-        "week": {
-            "from_date": str(week_start),
-            "to_date": str(week_end),
-            "saturday": str(saturday),
-        },
-        "required_hours": required_hours,
+        "week": {"from_date": str(week_start), "to_date": str(week_end)},
+        "daily_target": daily_target,
         "summary": summary,
         "details": details,
     }
@@ -361,7 +451,7 @@ def get_previous_week_hours():
 def _shift_map(employee_ids):
     """
     Shift Type per employee: active Shift Assignment first, then the
-    Employee's default shift. Same order as the cpas rule.
+    Employee's default shift.
     """
     if not employee_ids:
         return {}
@@ -390,7 +480,7 @@ def get_late_checkins_of_month(from_date=None, to_date=None, threshold=3):
     """
     Employees whose late check-ins in the period exceed `threshold`.
     Late = IN after shift start + late entry grace period.
-    Defaults to the last month, like the cpas version.
+    Defaults to the last month.
     """
     _check_access()
 
@@ -405,35 +495,12 @@ def get_late_checkins_of_month(from_date=None, to_date=None, threshold=3):
             "log_type": "IN",
             "time": ["between", [f"{from_date} 00:00:00", f"{to_date} 23:59:59"]],
         },
-        fields=["name", "employee", "employee_name", "time", "reason_for_late_checkin"],
+        fields=["name", "employee", "employee_name", "time"],
         order_by="time asc",
     )
 
-    shifts = _shift_map(list({c.employee for c in checkins}))
-    shift_types = {
-        row.name: row
-        for row in frappe.get_all(
-            "Shift Type",
-            filters={"name": ["in", list(set(shifts.values())) or [""]]},
-            fields=["name", "start_time", "late_entry_grace_period"],
-        )
-    }
-
     result = {}
-    for checkin in checkins:
-        shift = shift_types.get(shifts.get(checkin.employee))
-        if not shift or shift.start_time is None:
-            continue
-
-        checkin_dt = get_datetime(checkin.time)
-        shift_start = datetime.combine(checkin_dt.date(), datetime.min.time()) + shift.start_time
-        allowed_time = shift_start + timedelta(
-            minutes=shift.late_entry_grace_period or 0,
-            seconds=1,
-        )
-        if checkin_dt <= allowed_time:
-            continue
-
+    for checkin, checkin_dt in _late_checkins(checkins):
         row = result.setdefault(checkin.employee, {
             "employee": checkin.employee,
             "employee_name": checkin.employee_name,
@@ -445,7 +512,6 @@ def get_late_checkins_of_month(from_date=None, to_date=None, threshold=3):
             "checkin_name": checkin.name,
             "date": str(checkin_dt.date()),
             "time": checkin_dt.strftime("%H:%M:%S"),
-            "reason": checkin.reason_for_late_checkin or "",
             "late_number": row["late_count"],
             "beyond_threshold": row["late_count"] > threshold,
         })
