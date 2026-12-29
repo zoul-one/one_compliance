@@ -4,7 +4,7 @@
         <header class="hr-header">
             <div class="hr-title">
                 <span class="title-icon">
-                    <Icon name="lucide-users-round" />
+                    <img :src="HR_ICON" alt="" />
                 </span>
                 <div>
                     <h2>HR Dashboard</h2>
@@ -665,6 +665,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Badge, Button, Icon, Select, Skeleton, createResource } from 'frappe-ui'
 
 const API = '/api/method/one_compliance.one_compliance.api.hr_dashboard'
+// Served by Frappe, not bundled: a bound :src keeps Vite from trying to import it.
+const HR_ICON = '/assets/one_compliance/images/desk-icons/hr-dashboard.svg'
 
 // --------------------------------------------------
 // DATA
@@ -1140,16 +1142,13 @@ function formatMoney(value, currency) {
     justify-content: center;
     width: 40px;
     height: 40px;
-    border-radius: 6px;
-    background: #eff6ff;
-    border: 1px solid #dbeafe;
-    color: #2563eb;
+    flex-shrink: 0;
 }
 
-.title-icon :deep(span),
-.title-icon :deep(svg) {
-    width: 22px;
-    height: 22px;
+.title-icon img {
+    width: 40px;
+    height: 40px;
+    display: block;
 }
 
 .hr-actions {
