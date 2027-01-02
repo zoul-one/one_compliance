@@ -659,8 +659,14 @@
 		});
 
 		setInterval(function () {
-			const route = (frappe.get_route && frappe.get_route()) || [];
-			const route_str = ((frappe.get_route_str && frappe.get_route_str()) || route.join('/')).toLowerCase();
+			// frappe.get_route_str() throws while the router has no route yet (page loading).
+			let route_str = '';
+			try {
+				const route = (frappe.get_route && frappe.get_route()) || [];
+				route_str = (route.join ? route.join('/') : String(route || '')).toLowerCase();
+			} catch (e) {
+				return;
+			}
 			if ((route_str.includes('one compliance') || route_str.includes('one-compliance')) && !$('#oc-onboarding-btn-group').length) {
 				checkAndAddButtons();
 			}

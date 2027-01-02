@@ -4,7 +4,7 @@
         <header class="hr-header">
             <div class="hr-title">
                 <span class="title-icon">
-                    <Icon name="lucide-users-round" />
+                    <img :src="HR_ICON" alt="" />
                 </span>
                 <div>
                     <h2>HR Dashboard</h2>
@@ -557,9 +557,6 @@
                                 >
                                     <span class="late-record-no">#{{ record.late_number }}</span>
                                     <span class="late-record-date">{{ formatDate(record.date) }} · {{ formatClock(record.time) }}</span>
-                                    <span class="late-record-reason" :title="record.reason">
-                                        {{ record.reason || 'No reason recorded' }}
-                                    </span>
                                 </button>
                             </div>
                         </div>
@@ -582,7 +579,7 @@
                             <h3>Pending Work Hours of Previous Week</h3>
                             <p v-if="pendingData">
                                 {{ formatDate(pendingData.week.from_date) }} – {{ formatDate(pendingData.week.to_date) }}
-                                · made up on {{ formatDate(pendingData.week.saturday) }}
+                                · {{ formatHours(pendingData.daily_target) }}/day, excluding holidays and approved leave
                             </p>
                             <p v-else>Previous week</p>
                         </div>
@@ -626,9 +623,9 @@
                             <div v-if="openPendingStatus === group.status && group.rows.length" class="pending-list">
                                 <div class="pending-list-head">
                                     <span>Employee</span>
+                                    <span>Target</span>
                                     <span>Worked</span>
-                                    <span>Pending</span>
-                                    <span>Saturday</span>
+                                    <span>Short</span>
                                 </div>
                                 <button
                                     v-for="row in group.rows"
@@ -646,9 +643,14 @@
                                             <span class="person-meta">{{ row.department || '—' }}</span>
                                         </span>
                                     </span>
+                                    <span
+                                        class="cell-muted"
+                                        :title="`${row.working_days} working day(s)${row.leave_days ? `, ${row.leave_days} on leave` : ''}${row.no_holiday_list ? ' · no Holiday List, Mon–Fri assumed' : ''}`"
+                                    >
+                                        {{ formatHours(row.target_hours) }}
+                                    </span>
                                     <span class="cell-muted">{{ formatHours(row.worked_hours) }}</span>
-                                    <span class="cell-strong">{{ formatHours(row.pending_hours) }}</span>
-                                    <span class="cell-muted">{{ formatHours(row.saturday_hours) }}</span>
+                                    <span class="cell-strong">{{ formatHours(row.short_hours) }}</span>
                                 </button>
                             </div>
                         </div>
@@ -663,6 +665,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Badge, Button, Icon, Select, Skeleton, createResource } from 'frappe-ui'
 
 const API = '/api/method/one_compliance.one_compliance.api.hr_dashboard'
+// Served by Frappe, not bundled: a bound :src keeps Vite from trying to import it.
+const HR_ICON = '/assets/one_compliance/images/desk-icons/hr-dashboard.svg'
 
 // --------------------------------------------------
 // DATA
@@ -780,7 +784,7 @@ const statCards = computed(() => {
             empty: 'No late check-ins today.',
             doctype: 'Employee Checkin',
             docName: row => row.name,
-            meta: row => `${formatTime(row.time)}${row.reason ? ` · ${row.reason}` : ''}`,
+            meta: row => formatTime(row.time),
         },
     ].map(card => ({ ...card, percent: percentOf(card.value) }))
 })
@@ -871,25 +875,18 @@ const pendingGroups = computed(() => {
     const details = pendingData.value?.details ?? []
     return [
         {
-            status: 'NOT_WORKED',
-            label: 'Not Completed',
-            hint: 'Did not work on Saturday',
+            status: 'NO_HOURS',
+            label: 'No Hours Logged',
+            hint: 'No check-ins on their working days',
             tone: 'red',
-            count: summary.not_worked ?? 0,
+            count: summary.no_hours ?? 0,
         },
         {
-            status: 'PARTIAL',
-            label: 'Partial',
-            hint: 'Covered part of the pending hours',
+            status: 'BELOW_TARGET',
+            label: 'Below Target',
+            hint: 'Worked less than their target for the week',
             tone: 'amber',
-            count: summary.partial ?? 0,
-        },
-        {
-            status: 'COMPLETED',
-            label: 'Completed',
-            hint: 'Covered all pending hours',
-            tone: 'green',
-            count: summary.completed ?? 0,
+            count: summary.below_target ?? 0,
         },
     ].map(group => ({
         ...group,
@@ -1145,16 +1142,13 @@ function formatMoney(value, currency) {
     justify-content: center;
     width: 40px;
     height: 40px;
-    border-radius: 6px;
-    background: #eff6ff;
-    border: 1px solid #dbeafe;
-    color: #2563eb;
+    flex-shrink: 0;
 }
 
-.title-icon :deep(span),
-.title-icon :deep(svg) {
-    width: 22px;
-    height: 22px;
+.title-icon img {
+    width: 40px;
+    height: 40px;
+    display: block;
 }
 
 .hr-actions {

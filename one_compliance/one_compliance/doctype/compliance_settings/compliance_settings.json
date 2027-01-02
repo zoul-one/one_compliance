@@ -36,6 +36,7 @@
   "ignore_dependent_task_validation",
   "weekly_hours_settings_section",
   "weekly_target_hours",
+  "daily_working_hours_target",
   "project_settings_section",
   "enable_common_project_extension",
   "overdue_extension_days",
@@ -530,12 +531,20 @@
    "fieldtype": "Float",
    "label": "Weekly Target Hours",
    "non_negative": 1
+  },
+  {
+   "default": "8",
+   "description": "Hours expected per working day. Weekly targets are built from this, leaving out holidays (Holiday List) and approved leave.",
+   "fieldname": "daily_working_hours_target",
+   "fieldtype": "Float",
+   "label": "Daily Working Hours Target",
+   "non_negative": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-08-04 16:13:32.144232",
+ "modified": "2026-12-29 14:45:00.000000",
  "modified_by": "Administrator",
  "module": "One Compliance",
  "name": "Compliance Settings",
