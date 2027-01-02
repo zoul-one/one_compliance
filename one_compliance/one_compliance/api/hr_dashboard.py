@@ -13,6 +13,8 @@ FALLBACK_WORKING_WEEKDAYS = {0, 1, 2, 3, 4}
 
 WORKING_HOURS_TYPE = "Alternating entries as IN and OUT during the same shift"
 WORKING_HOURS_LOGS = "Every Valid Check-in and Check-out"
+# An IN and OUT further apart than this is a forgotten check-out, not a shift.
+MAX_PUNCH_PAIR_HOURS = 16
 
 
 # ============================================================
@@ -34,6 +36,42 @@ def _worked_hours(logs):
         return 0
     hours = calculate_working_hours(logs, WORKING_HOURS_TYPE, WORKING_HOURS_LOGS)[0]
     return round(hours or 0, 2)
+
+
+def _punch_pairs(logs):
+    """
+    Complete (IN, OUT) pairs from one employee's logs in time order.
+    An OUT without an IN, an IN without an OUT, and pairs longer than
+    MAX_PUNCH_PAIR_HOURS are left out. Logs without a log type alternate.
+    """
+    pairs = []
+    in_log = None
+    for log in logs:
+        if log.log_type == "IN" or (not in_log and log.log_type != "OUT"):
+            in_log = log
+            continue
+        if not in_log:
+            continue
+        if log.time - in_log.time <= timedelta(hours=MAX_PUNCH_PAIR_HOURS):
+            pairs.append((in_log, log))
+            in_log = None
+        else:
+            in_log = None if log.log_type == "OUT" else log
+    return pairs
+
+
+def _logs_of_working_days(logs, working_days):
+    """
+    Logs of the complete punch pairs that belong to a working day. A pair
+    belongs to the day its shift started (the check-in's own date when it has
+    no shift), so an overnight shift is never split at midnight.
+    """
+    return [
+        log
+        for pair in _punch_pairs(logs)
+        if getdate(pair[0].shift_start or pair[0].time) in working_days
+        for log in pair
+    ]
 
 
 def _late_checkins(checkins):
@@ -338,7 +376,8 @@ def get_previous_week_hours():
     days leave out the employee's holidays and weekly offs (their Holiday List,
     else the company's), days before joining, and approved leave (half day =
     half a day). Worked hours come from Employee Checkins on working days
-    only; hours on holidays and weekly offs don't count.
+    only; hours on holidays and weekly offs don't count. An overnight shift
+    counts in full for the day it started.
     """
     _check_access()
 
@@ -368,13 +407,17 @@ def get_previous_week_hours():
     )
     leaves = _leave_days(employee_ids, week_start, week_end)
 
+    # One extra day on each side, so shifts crossing the week's edges keep both punches.
     week_logs = _group_logs_by_employee(frappe.get_all(
         "Employee Checkin",
         filters={
             "employee": ["in", employee_ids or [""]],
-            "time": ["between", [f"{week_start} 00:00:00", f"{week_end} 23:59:59"]],
+            "time": ["between", [
+                f"{add_days(week_start, -1)} 00:00:00",
+                f"{add_days(week_end, 1)} 23:59:59",
+            ]],
         },
-        fields=["employee", "log_type", "time"],
+        fields=["employee", "log_type", "time", "shift_start"],
         order_by="time asc",
     ))
 
@@ -401,11 +444,8 @@ def get_previous_week_hours():
             continue
 
         # Only hours on working days count: work on holidays and weekly offs is ignored.
-        working_set = set(working)
-        logs = [log for log in week_logs.get(emp.name, []) if getdate(log.time) in working_set]
-
         try:
-            worked = _worked_hours(logs)
+            worked = _worked_hours(_logs_of_working_days(week_logs.get(emp.name, []), set(working)))
         except Exception:
             frappe.log_error(
                 title=f"HR Dashboard - Pending Hours ({emp.name})",
